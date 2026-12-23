@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>3D Конфигуратор — Шаблон</title>
+  <title>3D Конфигуратор — Сфера Лумиса</title>
   
-  <!-- 1. Настройка импортов библиотек (Import Map) -->
   <script type="importmap">
   {
     "imports": {
@@ -16,7 +15,6 @@
   </script>
 
   <style>
-    /* 2. Дизайн-система и переменные */
     :root {
       --bg: #f4f4f9;
       --surface: #ffffff;
@@ -24,8 +22,8 @@
       --ink-muted: #6b6b7b;
       --primary: #4f46e5;
       --primary-hover: #4338ca;
+      --sphere-color: #d4ccdc; /* Цвет сферы из оригинала */
       --radius: 16px;
-      --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
       --panel-w: 320px;
     }
 
@@ -38,19 +36,11 @@
       overflow: hidden; 
     }
 
-    /* 3. Основная сетка приложения */
-    .app { 
-      display: grid; 
-      grid-template-columns: 1fr var(--panel-w); 
-      height: 100dvh; 
-    }
-
-    /* Область 3D-рендера */
+    .app { display: grid; grid-template-columns: 1fr var(--panel-w); height: 100dvh; }
     .stage { position: relative; overflow: hidden; background: var(--bg); }
     #canvas-container { width: 100%; height: 100%; cursor: grab; }
     #canvas-container:active { cursor: grabbing; }
 
-    /* Боковая панель */
     .panel { 
       background: var(--surface); 
       border-left: 1px solid rgba(0,0,0,0.05);
@@ -63,7 +53,6 @@
     .panel-body::-webkit-scrollbar { width: 6px; }
     .panel-body::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
 
-    /* 4. Компоненты UI */
     .control-group { margin-bottom: 20px; }
     .control-group label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
     .control-group output { color: var(--primary); font-variant-numeric: tabular-nums; }
@@ -86,7 +75,6 @@
     .btn-secondary { background: #e2e8f0; color: var(--ink); }
     .btn-secondary:hover { background: #cbd5e1; }
 
-    /* 5. Адаптивность (Мобильные устройства) */
     @media (max-width: 768px) {
       .app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
       .panel { 
@@ -104,19 +92,15 @@
 <body>
 
 <div class="app">
-  <!-- Область 3D -->
   <main class="stage">
     <div id="canvas-container"></div>
   </main>
 
-  <!-- Панель управления -->
   <aside class="panel">
     <div class="panel-header">
-      <h1>Настройки объекта</h1>
+      <h1>Настройки сферы</h1>
     </div>
-    <div class="panel-body" id="controls-container">
-      <!-- Слайдеры будут сгенерированы JS автоматически -->
-    </div>
+    <div class="panel-body" id="controls-container"></div>
     <div style="padding: 20px; border-top: 1px solid rgba(0,0,0,0.05);">
       <button class="btn btn-secondary" id="btn-reset">Сбросить настройки</button>
     </div>
@@ -128,16 +112,19 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /* ==========================================================================
- * 1. КОНФИГУРАЦИЯ И СОСТОЯНИЕ (STATE MANAGEMENT)
+ * 1. КОНФИГУРАЦИЯ И СОСТОЯНИЕ
  * ========================================================================== */
-const APP_KEY = 'my_3d_app_v1';
+const APP_KEY = 'loomis_sphere_v1';
 
-// Схема параметров: ключ, название, мин, макс, шаг, значение по умолчанию
 const SCHEMA = [
-  { key: 'scale', label: 'Масштаб', min: 0.5, max: 2.0, step: 0.1, def: 1.0, unit: 'x' },
-  { key: 'roughness', label: 'Шероховатость', min: 0.0, max: 1.0, step: 0.05, def: 0.4, unit: '' },
-  { key: 'metalness', label: 'Металличность', min: 0.0, max: 1.0, step: 0.05, def: 0.1, unit: '' },
-  { key: 'rotationSpeed', label: 'Скорость вращения', min: 0.0, max: 0.05, step: 0.001, def: 0.01, unit: '' }
+  // Параметры сферы Лумиса
+  { key: 'showSphere', label: 'Показывать сферу', min: 0, max: 1, step: 1, def: 1, unit: '' },
+  { key: 'sphereWidth', label: 'Ширина головы', min: 0.5, max: 1.5, step: 0.05, def: 1.0, unit: 'x' },
+  { key: 'sphereTop', label: 'Высота макушки', min: 0.5, max: 1.5, step: 0.05, def: 1.0, unit: 'x' },
+  { key: 'sphereBack', label: 'Выступ затылка', min: 0.5, max: 1.5, step: 0.05, def: 1.0, unit: 'x' },
+  { key: 'sphereOpacity', label: 'Прозрачность', min: 0.1, max: 1.0, step: 0.05, def: 0.55, unit: '' },
+  // Параметры декоративного объекта внутри
+  { key: 'innerScale', label: 'Внутренний объект', min: 0.1, max: 1.0, step: 0.05, def: 0.4, unit: 'x' }
 ];
 
 const getDefaultState = () => Object.fromEntries(SCHEMA.map(p => [p.key, p.def]));
@@ -147,7 +134,6 @@ const State = {
   load() {
     try {
       const saved = JSON.parse(localStorage.getItem(APP_KEY));
-      // Санитизация: проверяем, что ключи существуют и числа валидны
       this.data = { ...getDefaultState(), ...saved };
       for (const p of SCHEMA) {
         if (typeof this.data[p.key] !== 'number' || isNaN(this.data[p.key])) {
@@ -164,48 +150,104 @@ const State = {
   update(key, value) {
     this.data[key] = value;
     this.save();
-    onStateChange(); // Триггер обновления 3D-сцены
+    onStateChange();
   }
 };
 
 /* ==========================================================================
- * 2. 3D-ДВИЖОК (THREE.JS WRAPPER)
+ * 2. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ (ГЕОМЕТРИЯ И МАТЕРИАЛЫ)
+ * ========================================================================== */
+
+// Создает градиентную текстуру для toon-затенения (как в оригинале)
+function createToonGradient() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4; canvas.height = 1;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0, 0, 4, 0);
+  gradient.addColorStop(0, '#666666');   // Тень
+  gradient.addColorStop(0.5, '#aaaaaa'); // Полутень
+  gradient.addColorStop(1, '#ffffff');   // Свет
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 4, 1);
+  
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter; // Пиксельный вид для четких границ света/тени
+  texture.minFilter = THREE.NearestFilter;
+  return texture;
+}
+
+// Генерирует деформированную сферу в стиле Лумиса
+function createLoomisSphereGeometry(width, top, back) {
+  // Базовая сфера с достаточным количеством сегментов для плавной деформации
+  const geometry = new THREE.SphereGeometry(1, 48, 48);
+  const pos = geometry.attributes.position;
+  const vector = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i++) {
+    vector.fromBufferAttribute(pos, i);
+    
+    // Применяем пропорции Лумиса
+    let x = vector.x * width;
+    let y = vector.y * (vector.y > 0 ? top : 1.0);
+    let z = vector.z * (vector.z > 0 ? top : back);
+
+    pos.setXYZ(i, x, y, z);
+  }
+  
+  geometry.computeVertexNormals(); // Пересчитываем нормали для корректного освещения
+  return geometry;
+}
+
+/* ==========================================================================
+ * 3. 3D-ДВИЖОК
  * ========================================================================== */
 class Scene3D {
   constructor(containerId) {
     this.container = document.getElementById(containerId);
-    this.clock = new THREE.Clock();
     
-    // Рендерер
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
     this.container.appendChild(this.renderer.domElement);
 
-    // Сцена и Камера
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(45, this.container.clientWidth / this.container.clientHeight, 0.1, 100);
-    this.camera.position.set(0, 0, 5);
+    this.camera.position.set(0, 0.5, 4.5);
 
-    // Свет
-    const ambient = new THREE.AmbientLight(0xffffff, 0.6);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
-    dir.position.set(3, 5, 4);
+    // Освещение
+    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.0);
+    dir.position.set(2, 3, 4);
     this.scene.add(ambient, dir);
 
-    // Контролы
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
+    this.controls.target.set(0, 0, 0);
 
-    // Объект (заглушка: Торус-Кнот)
-    const geometry = new THREE.TorusKnotGeometry(1, 0.3, 128, 32);
-    this.material = new THREE.MeshStandardMaterial({ 
-      color: 0x4f46e5, roughness: 0.4, metalness: 0.1 
+    // Группа для сферы Лумиса
+    this.sphereGroup = new THREE.Group();
+    this.scene.add(this.sphereGroup);
+
+    // Материалы
+    this.gradientMap = createToonGradient();
+    this.sphereMaterial = new THREE.MeshToonMaterial({
+      color: getComputedStyle(document.documentElement).getPropertyValue('--sphere-color').trim() || '#d4ccdc',
+      gradientMap: this.gradientMap,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false // Важно для корректного наложения прозрачных объектов
     });
-    this.mesh = new THREE.Mesh(geometry, this.material);
-    this.scene.add(this.mesh);
 
-    // Обработчик ресайза
+    // Внутренний объект для наглядности (показывает объем)
+    const innerGeo = new THREE.IcosahedronGeometry(1, 1);
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0x4f46e5, wireframe: true, transparent: true, opacity: 0.3 });
+    this.innerMesh = new THREE.Mesh(innerGeo, innerMat);
+    this.sphereGroup.add(this.innerMesh);
+
+    // Инициализация геометрии сферы
+    this.sphereMesh = new THREE.Mesh(null, this.sphereMaterial);
+    this.sphereGroup.add(this.sphereMesh);
+
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
 
@@ -220,22 +262,30 @@ class Scene3D {
     this.renderer.setSize(w, h);
   }
 
-  // Этот метод вызывается при изменении данных в State
   applyState(data) {
-    this.mesh.scale.setScalar(data.scale);
-    this.material.roughness = data.roughness;
-    this.material.metalness = data.metalness;
-    this.userData = data; // Сохраняем для использования в animate()
+    // 1. Видимость
+    this.sphereGroup.visible = Boolean(data.showSphere);
+    
+    // 2. Прозрачность
+    this.sphereMaterial.opacity = data.sphereOpacity;
+
+    // 3. Пересоздание геометрии с новыми пропорциями (деформация)
+    if (this.sphereMesh.geometry) {
+      this.sphereMesh.geometry.dispose(); // Очистка памяти!
+    }
+    this.sphereMesh.geometry = createLoomisSphereGeometry(data.sphereWidth, data.sphereTop, data.sphereBack);
+
+    // 4. Обновление внутреннего объекта
+    this.innerMesh.scale.setScalar(data.innerScale);
   }
 
   animate() {
     requestAnimationFrame(() => this.animate());
     this.controls.update();
     
-    // Пример использования параметра в анимации
-    if (this.userData) {
-      this.mesh.rotation.y += this.userData.rotationSpeed;
-      this.mesh.rotation.x += this.userData.rotationSpeed * 0.5;
+    // Легкое вращение для демонстрации объема
+    if (this.sphereGroup.visible) {
+      this.sphereGroup.rotation.y += 0.002;
     }
     
     this.renderer.render(this.scene, this.camera);
@@ -243,14 +293,17 @@ class Scene3D {
 
   dispose() {
     this.resizeObserver.disconnect();
-    this.mesh.geometry.dispose();
-    this.material.dispose();
+    if (this.sphereMesh.geometry) this.sphereMesh.geometry.dispose();
+    this.sphereMaterial.dispose();
+    this.innerMesh.geometry.dispose();
+    this.innerMesh.material.dispose();
+    this.gradientMap.dispose();
     this.renderer.dispose();
   }
 }
 
 /* ==========================================================================
- * 3. UI И СВЯЗЫВАНИЕ (DATA BINDING)
+ * 4. UI И СВЯЗЫВАНИЕ
  * ========================================================================== */
 function buildUI() {
   const container = document.getElementById('controls-container');
@@ -264,22 +317,26 @@ function buildUI() {
     label.innerHTML = `<span>${param.label}</span><output id="out-${param.key}">${param.def}${param.unit}</output>`;
     
     const input = document.createElement('input');
-    input.type = 'range';
-    input.min = param.min;
-    input.max = param.max;
-    input.step = param.step;
-    input.value = State.data[param.key];
+    input.type = param.key === 'showSphere' ? 'checkbox' : 'range'; // Спец. обработка для чекбокса
+    
+    if (input.type === 'range') {
+      input.min = param.min; input.max = param.max; input.step = param.step;
+      input.addEventListener('dblclick', () => {
+        input.value = param.def;
+        input.dispatchEvent(new Event('input'));
+      });
+    } else {
+      input.checked = Boolean(param.def);
+      input.style.width = '20px'; input.style.height = '20px'; input.style.margin = '0';
+    }
+    
     input.dataset.key = param.key;
-
-    // Двойной клик для сброса
-    input.addEventListener('dblclick', () => {
-      input.value = param.def;
-      input.dispatchEvent(new Event('input'));
-    });
+    input.value = State.data[param.key];
 
     input.addEventListener('input', (e) => {
-      const val = parseFloat(e.target.value);
-      document.getElementById(`out-${param.key}`).textContent = val + param.unit;
+      const val = input.type === 'checkbox' ? (e.target.checked ? 1 : 0) : parseFloat(e.target.value);
+      const out = document.getElementById(`out-${param.key}`);
+      if (out) out.textContent = val + param.unit;
       State.update(param.key, val);
     });
 
@@ -290,16 +347,19 @@ function buildUI() {
 
 function syncUI() {
   SCHEMA.forEach(param => {
-    const input = document.querySelector(`input[data-key="${param.key}"]`);
+    const input = document.querySelector(`[data-key="${param.key}"]`);
     const output = document.getElementById(`out-${param.key}`);
     if (input && output) {
-      input.value = State.data[param.key];
-      output.textContent = State.data[param.key] + param.unit;
+      if (input.type === 'checkbox') {
+        input.checked = Boolean(State.data[param.key]);
+      } else {
+        input.value = State.data[param.key];
+        output.textContent = State.data[param.key] + param.unit;
+      }
     }
   });
 }
 
-// Глобальный коллбэк при изменении состояния
 function onStateChange() {
   syncUI();
   if (window.app3d) {
@@ -308,7 +368,7 @@ function onStateChange() {
 }
 
 /* ==========================================================================
- * 4. ИНИЦИАЛИЗАЦИЯ
+ * 5. ИНИЦИАЛИЗАЦИЯ
  * ========================================================================== */
 document.addEventListener('DOMContentLoaded', () => {
   State.load();
