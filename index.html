@@ -1418,12 +1418,6 @@ $('reset-all').addEventListener('click', () => {
   syncAll(); applyShape(); renderUnderlay(); save();
 });
 
-$('about-open').addEventListener('click', () => $('about').showModal());
-$('about').addEventListener('click', (e) => {
-  const r = $('about').getBoundingClientRect();
-  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('about').close();
-});
-
 $('sheet-handle').addEventListener('click', () => {
   const open = $('panel').classList.toggle('open');
   $('sheet-handle').setAttribute('aria-expanded', String(open));
