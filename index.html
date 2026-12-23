@@ -490,7 +490,8 @@ function buildHead(input, lift = 0) {
 
   // Базовые точки для ПРАВОГО уха (X > 0)
   // E0: Точка крепления к голове (на плоскости среза)
-  const E0 = [cut, earY, 0];
+  const E0u = [cut, earY, 0];
+  const E0l = [cut, earY-0.5, 0];
   
   // E2: Кончик уха (сдвинут вверх, назад (Z+) и наружу (X+))
   const E2 = [
