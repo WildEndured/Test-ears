@@ -244,8 +244,9 @@ class Scene3D {
     this.innerMesh = new THREE.Mesh(innerGeo, innerMat);
     this.sphereGroup.add(this.innerMesh);
 
-    // Инициализация геометрии сферы
-    this.sphereMesh = new THREE.Mesh(null, this.sphereMaterial);
+    // Инициализация геометрии сферы (передаем базовую сферу, чтобы Mesh не падал)
+    const initialGeometry = new THREE.SphereGeometry(1, 48, 48);
+    this.sphereMesh = new THREE.Mesh(initialGeometry, this.sphereMaterial);
     this.sphereGroup.add(this.sphereMesh);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
