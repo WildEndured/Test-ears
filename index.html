@@ -481,7 +481,63 @@ function buildHead(input, lift = 0) {
   const eyeX = EYE_X * cut;
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
+// =========================================================
+  // ⑨ ЭЛЬФИЙСКИЕ УШИ (3 линии для каждого уха)
+  // =========================================================
+  const earY = s.ear_y * r0;            // Вертикальная позиция (относительно радиуса)
+  const earLen = s.ear_len * r0;        // Длина уха
+  const sweepRad = rad(s.ear_sweep);    // Угол загиба назад
 
+  // Базовые точки для ПРАВОГО уха (X > 0)
+  // E0: Точка крепления к голове (на плоскости среза)
+  const E0 = [cut, earY, 0];
+  
+  // E2: Кончик уха (сдвинут вверх, назад (Z+) и наружу (X+))
+  const E2 = [
+    cut + earLen * Math.sin(sweepRad) * 0.9,
+    earY + earLen * Math.cos(sweepRad),
+    earLen * 0.3 // Немного назад
+  ];
+  
+  // E1: Передний изгиб/выступ (чуть вперед по Z)
+  const E1 = [
+    cut + earLen * 0.25,
+    earY + earLen * 0.55,
+    -earLen * 0.35 // Вперед (отрицательный Z)
+  ];
+  
+  // E3: Задний изгиб (чуть больше назад по Z)
+  const E3 = [
+    cut + earLen * 0.35,
+    earY + earLen * 0.65,
+    earLen * 0.55 // Назад (положительный Z)
+  ];
+
+  // Применяем surf() ко всем точкам. Это критически важно: 
+  // функция "натянет" точки на поверхность сферы и учтет ползунок "Толщина линии" (lift)
+  const rE0 = surf(E0), rE1 = surf(E1), rE2 = surf(E2), rE3 = surf(E3);
+  
+  // Отражаем точки для левого уха (функция mirror меняет знак у X)
+  const lE0 = mirror(rE0), lE1 = mirror(rE1), lE2 = mirror(rE2), lE3 = mirror(rE3);
+
+  // Линия 1: Передний край уха (от основы через изгиб к кончику)
+  add('9', BLUE, [rE0, rE1, rE2]);
+  add('9', BLUE, [lE0, lE1, lE2]);
+
+  // Линия 2: Задний край уха
+  add('9', BLUE, [rE0, rE3, rE2]);
+  add('9', BLUE, [lE0, lE3, lE2]);
+
+  // Линия 3: Внутренняя складка (соединяет передний и задний изгиб, создавая объем)
+  add('9', BLUE, [rE1, rE3]);
+  add('9', BLUE, [lE1, lE3]);
+
+  // Добавляем метки (циферки ⑨) рядом с ушами
+  labels['9'] = [
+    { p: lerp(rE1, rE3, 0.5), n: [1, 0.5, 0], t: [0, 1, 0] },   // Правое ухо
+    { p: lerp(lE1, lE3, 0.5), n: [-1, 0.5, 0], t: [0, 1, 0] }   // Левое ухо
+  ];
+  
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
 
