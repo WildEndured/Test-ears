@@ -1311,7 +1311,13 @@ function makeSlider(host, p, idPrefix, get, set, fmt) {
 }
 
 const syncers = [];
-const SHAPE_GROUPS = { cut: 'Голова (сфера)', eye: 'Лицо', jaw_start: 'Челюсть', chin_len: 'Подбородок' };
+const SHAPE_GROUPS = { 
+  cut: 'Голова (сфера)', 
+  eye: 'Лицо', 
+  jaw_start: 'Челюсть', 
+  chin_len: 'Подбородок',
+  ear_y: 'Эльфийские уши' // <-- Добавлено сюда
+};
 for (const p of SHAPE_PARAMS) {
   if (SHAPE_GROUPS[p.key]) {
     const h = document.createElement('h3'); h.className = 'group-h'; h.textContent = SHAPE_GROUPS[p.key];
