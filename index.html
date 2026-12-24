@@ -216,7 +216,7 @@
   <aside class="panel" id="panel" aria-label="Настройки">
     <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="false">Настройки</button>
     <div class="panel-body" id="panel-body">
-      
+
       <section class="sec">
         <h2 class="sec-h"><span>Пресеты</span></h2>
         <div class="sec-body">
@@ -295,11 +295,14 @@ const SHAPE_PARAMS = [
   { key: 'chin_front', label: 'Ⓒ Выступ подбородка',     min: 0.4,  max: 1.4,  step: 0.01, def: 0.85 },
   { key: 'chin_w',     label: 'Ⓒ Ширина подбородка',     min: 0.03, max: 0.6,  step: 0.01, def: 0.22 },
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
-  { key: 'ear_y',    label: '⑨ Основание ушей по z',          min: -0.5, max: 0.5,  step: 0.01, def: 0 },
-  { key: 'ear_len',  label: '⑨ Длина ушей',           min: 0.1,  max: 1.5,  step: 0.01, def: 0.7 },
-  { key: 'ear_h',    label: '⑨ Наклон кончика по z',     min: 0.1,  max: 0.8,  step: 0.01, def: 0.4 }, 
-];                      
-  
+  { key: 'ear_y',      label: '⑨ Глубина уха',           min: -0.5, max: 0.5,  step: 0.01, def: 0 },
+  { key: 'ear_h',      label: '⑨ Высота основания',      min: 0.1,  max: 0.8,  step: 0.01, def: 0.4 },
+  { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1,  max: 1.5,  step: 0.01, def: 0.7 },
+  { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0,  step: 0.01, def: 0.4 },
+  { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40,  max: 40,   step: 1,    def: 0,  unit: '°' },
+  { key: 'ear_sharp',  label: '⑨ Острота кончика',       min: 0.15, max: 1,    step: 0.01, def: 0.7 },
+];
+
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
 const RED = 'red', BLUE = 'blue';
 const CORNER = 0.05, EYE_X = 0.6, MAX_Z = 0.98, LOOP_SEGMENTS = 128;
@@ -481,61 +484,60 @@ function buildHead(input, lift = 0) {
   const eyeX = EYE_X * cut;
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
-// =========================================================
-  // ⑨ ТРЕУГОЛЬНЫЕ ЭЛЬФИЙСКИЕ УШИ (ИСПРАВЛЕННЫЕ)
+
   // =========================================================
-  
-  // 1. Базовые настройки
-  const earBaseY = s.ear_y * r0;       // Центр основания уха
-  const earHalfH = (s.ear_h * r0) / 2; // Половина высоты уха (для разнесения точек)
-  const earLen = s.ear_len * r0;       // Длина (вылет) уха
-  
-  // 2. Определяем точки для ПРАВОГО уха
-  // E0u: Верхняя точка основания (Центр + половина высоты)
-  const E0u_raw = [cut, earBaseY, 0];
-  
-  // E0l: Нижняя точка основания (Центр - половина высоты)
-  const E0l_raw = [cut, earBaseY, -0.3];
-  
-  // E1: Кончик уха (торчит наружу)
-  // Смещаем кончик чуть выше центра, чтобы ухо выглядело "приподнятым"
+  // ⑨ ЭЛЬФИЙСКИЕ УШИ (переработано)
+  // Внутренние координаты: x — вбок, y — глубина (y+ затылок), z — вверх.
+  // =========================================================
+  const earBaseY = s.ear_y * r0;
+  const earHalfH = (s.ear_h * r0) / 2;
+  const earLen   = s.ear_len * r0;
+  const earUp    = s.ear_up * r0;
+  const earTilt  = rad(s.ear_tilt);
+  const earSharp = s.ear_sharp;
+
+  // Точки основания (не смещаем по нормали — они лежат на сфере в плоскости среза)
+  const E0u_raw = [cut, earBaseY,  earHalfH];
+  const E0l_raw = [cut, earBaseY, -earHalfH];
+
+  // Кончик: длина (с наклоном вперёд), глубина, высота
   const E1_raw = [
-    cut + earLen,            
-    earBaseY + earHalfH * 0.5, 
-    earLen * 0.2             
+    cut + earLen * Math.cos(earTilt),
+    earBaseY + earLen * Math.sin(earTilt) + earHalfH * 0.25,
+    earHalfH * 0.6 + earUp,
   ];
 
-  // 3. "Натягиваем" точки на сферу через surf()
-  const rE0u = surf(E0u_raw);
-  const rE0l = surf(E0l_raw);
-  const rE1  = surf(E1_raw);
+  // Точки контура (основание уже на сфере, кончик — свободный)
+  const rE0u = E0u_raw;
+  const rE0l = E0l_raw;
+  const rE1  = E1_raw;
 
-  // 4. Отражаем для ЛЕВОГО уха
-  const lE0u = mirror(rE0u);
-  const lE0l = mirror(rE0l);
-  const lE1  = mirror(rE1);
+  // Контур уха (замкнутый, скруглённый кончик)
+  const earR = rounded([
+    { p: rE0u },
+    { p: rE1, k: earSharp },
+    { p: rE0l },
+  ], CORNER * 0.5);
+  add('9', BLUE, earR.pts, true);
+  add('9', BLUE, earR.pts.map(mirror), true);
 
-  // 5. Рисуем 3 линии для каждого уха
-  
-  // Линия 1: Передний край (Верх -> Кончик)
-  add('9', BLUE, [rE0u, rE1]);
-  add('9', BLUE, [lE0u, lE1]);
+  // Внутренняя линия (антихеликс) — придаёт объём
+  const innerR = rounded([
+    { p: lerp(rE0u, rE0l, 0.18) },
+    { p: lerp(lerp(rE0u, rE1, 0.55), lerp(rE0l, rE1, 0.55), 0.5), k: 0.45 },
+    { p: lerp(rE0l, rE1, 0.32) },
+  ], CORNER * 0.35);
+  add('9', BLUE, innerR.pts);
+  add('9', BLUE, innerR.pts.map(mirror));
 
-  // Линия 2: Задний край (Низ -> Кончик)
-  add('9', BLUE, [rE0l, rE1]);
-  add('9', BLUE, [lE0l, lE1]);
+  // Метка ⑨ — одна на ухо, по центру основания
+  const earLabelR = {
+    p: lerp(rE0u, rE0l, 0.5),
+    n: [1, 0, 0],
+    t: [0, 0, 1],
+  };
+  labels['9'] = [earLabelR, { ...earLabelR, p: mirror(earLabelR.p), n: [-1, 0, 0] }];
 
-  // Линия 3: Основание (Верх -> Низ)
-  add('9', BLUE, [rE0u, rE0l]);
-  add('9', BLUE, [lE0u, lE0l]);
-
-  // 6. Метка ⑨
-  labels['9'] = [
-    { p: lerp(rE0u, rE0l, 0.5), n: [1, 0, 0], t: [0, 1, 0] },   
-    { p: lerp(lE0u, lE0l, 0.5), n: [-1, 0, 0], t: [0, 1, 0] }   
-  ];
-  // =========================================================
-  
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
 
@@ -547,6 +549,7 @@ const PRESETS = [
   { id: 'youth',    label: 'Юноша',     values: { r0: 0.70, eye: -0.1,  jaw_len: 0.45, jaw_x: 0.60, chin_len: 1.05, chin_w: 0.18 } },
   { id: 'girl',     label: 'Девушка',   values: { r0: 0.64, eye: -0.35, jaw_len: 0.30, jaw_x: 0.55, chin_len: 0.85, chin_w: 0.16 } },
   { id: 'child',    label: 'Ребёнок',   values: { r0: 0.58, eye: -0.6,  jaw_len: 0.20, jaw_x: 0.60, chin_len: 0.65, chin_w: 0.25 } },
+  { id: 'elf',      label: 'Эльф',      values: { r0: 0.66, eye: -0.15, jaw_len: 0.32, jaw_x: 0.56, chin_len: 0.9,  chin_w: 0.15, ear_len: 1.25, ear_up: 0.85, ear_tilt: -8, ear_sharp: 0.95 } },
 ];
 function presetShape(id) {
   const p = PRESETS.find((x) => x.id === id) ?? PRESETS[0];
@@ -566,8 +569,8 @@ function readThemeColors() {
 }
 
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, HOME_Y = 0.18, LIFT = 0.35, ZOOM_MIN = 0.3, ZOOM_MAX = 6, SPHERE_OPACITY = 0.55;
-const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
-const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', A: 'ink', B: 'ink', C: 'ink' };
+const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
+const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', 9: 'blue', A: 'ink', B: 'ink', C: 'ink' };
 const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 
 class GeoBuilder {
@@ -1263,7 +1266,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN (ui-склейка)
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v1';
+const STORE_KEY = 'loomis-head:v2';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
@@ -1365,12 +1368,12 @@ function makeSlider(host, p, idPrefix, get, set, fmt) {
 }
 
 const syncers = [];
-const SHAPE_GROUPS = { 
-  cut: 'Голова (сфера)', 
-  eye: 'Лицо', 
-  jaw_start: 'Челюсть', 
-  chin_len: 'Подбородок',
-  ear_y: 'Эльфийские уши' // <-- Добавлено сюда
+const SHAPE_GROUPS = {
+  cut:       'Голова (сфера)',
+  eye:       'Лицо',
+  jaw_start: 'Челюсть',
+  chin_len:  'Подбородок',
+  ear_y:     'Эльфийские уши',
 };
 for (const p of SHAPE_PARAMS) {
   if (SHAPE_GROUPS[p.key]) {
