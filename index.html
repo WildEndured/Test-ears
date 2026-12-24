@@ -482,59 +482,69 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 // =========================================================
-  // ⑨ ТРЕУГОЛЬНЫЕ ЭЛЬФИЙСКИЕ УШИ (ИСПРАВЛЕННЫЕ)
-  // =========================================================
-  
-  // 1. Базовые настройки
-  const earBaseY = s.ear_y * r0;       // Центр основания уха
-  const earHalfH = (s.ear_h * r0) / 2; // Половина высоты уха (для разнесения точек)
-  const earLen = s.ear_len * r0;       // Длина (вылет) уха
-  
-  // 2. Определяем точки для ПРАВОГО уха
-  // E0u: Верхняя точка основания (Центр + половина высоты)
-  const E0u_raw = [cut, earBaseY, 0];
-  
-  // E0l: Нижняя точка основания (Центр - половина высоты)
-  const E0l_raw = [cut, earBaseY, -0.3];
-  
-  // E1: Кончик уха (торчит наружу)
-  // Смещаем кончик чуть выше центра, чтобы ухо выглядело "приподнятым"
-  const E1_raw = [
-    cut + earLen,            
-    earBaseY + earHalfH * 0.5, 
-    earLen * 0.2             
-  ];
+// =========================================================
+// ⑨ ЧЕЛОВЕЧЕСКОЕ УХО (внешний контур)
+// =========================================================
 
-  // 3. "Натягиваем" точки на сферу через surf()
-  const rE0u = surf(E0u_raw);
-  const rE0l = surf(E0l_raw);
-  const rE1  = surf(E1_raw);
+// 1. Параметры из ползунков
+const earBaseY  = s.ear_y * r0;          // высота центра уха
+const earScale  = s.ear_h * r0;          // общий размер (высота) уха
+const earTilt   = rad(s.ear_len * 30);   // наклон уха (назад/вперёд), -30..+30°
+const earOut    = 0.15 * r0;             // насколько ухо оттопырено наружу
 
-  // 4. Отражаем для ЛЕВОГО уха
-  const lE0u = mirror(rE0u);
-  const lE0l = mirror(rE0l);
-  const lE1  = mirror(rE1);
+// 2. Локальная 2D-точка (u — вперёд, v — вверх) -> 3D на поверхности головы
+//    u,v в диапазоне примерно [-0.5..0.5] * earScale
+const earPoint = (u, v, side = 1) => {
+  // поворот наклона
+  const cu = u * Math.cos(earTilt) - v * Math.sin(earTilt);
+  const cv = u * Math.sin(earTilt) + v * Math.cos(earTilt);
+  // базовая точка на сфере (x = cut, y = earBaseY + cv, z = cu)
+  const base = [cut, earBaseY + cv, cu];
+  // оттопыривание наружу + натягивание на сферу
+  const p = surf(base);
+  return side > 0 ? p : mirror(p);
+};
 
-  // 5. Рисуем 3 линии для каждого уха
-  
-  // Линия 1: Передний край (Верх -> Кончик)
-  add('9', BLUE, [rE0u, rE1]);
-  add('9', BLUE, [lE0u, lE1]);
+// 3. Кривые (в локальных u,v, единицы = earScale)
+//    Завиток: замкнутый овал, чуть срезанный спереди-снизу
+const helixUV = [
+  [ 0.15,  0.50], [ 0.30,  0.42], [ 0.38,  0.25],
+  [ 0.36,  0.00], [ 0.28, -0.22], [ 0.12, -0.38],
+  [-0.08, -0.44], [-0.26, -0.36], [-0.36, -0.18],
+  [-0.38,  0.06], [-0.30,  0.30], [-0.12,  0.46],
+];
+//    Противозавиток: дуга внутри, параллельная задней части завитка
+const antiUV = [
+  [ 0.10,  0.30], [ 0.20,  0.20], [ 0.22,  0.00],
+  [ 0.16, -0.18], [ 0.04, -0.28],
+];
+//    Козелок: короткая дуга спереди
+const tragusUV = [
+  [-0.34,  0.10], [-0.30, -0.02], [-0.28, -0.14],
+];
+//    Мочка: короткая линия снизу, замыкает контур
+const lobuleUV = [
+  [-0.20, -0.40], [-0.04, -0.46], [ 0.10, -0.42],
+];
 
-  // Линия 2: Задний край (Низ -> Кончик)
-  add('9', BLUE, [rE0l, rE1]);
-  add('9', BLUE, [lE0l, lE1]);
+// 4. Преобразуем в 3D и добавляем линии
+const addEarCurve = (uv, closed = false) => {
+  const right = uv.map(([u, v]) => earPoint(u * earScale, v * earScale, +1));
+  const left  = uv.map(([u, v]) => earPoint(u * earScale, v * earScale, -1));
+  add('9', BLUE, right, closed);
+  add('9', BLUE, left,  closed);
+};
 
-  // Линия 3: Основание (Верх -> Низ)
-  add('9', BLUE, [rE0u, rE0l]);
-  add('9', BLUE, [lE0u, lE0l]);
+addEarCurve(helixUV,  true);   // завиток — замкнутый
+addEarCurve(antiUV,   false);  // противозавиток
+addEarCurve(tragusUV, false);  // козелок
+addEarCurve(lobuleUV, false);  // мочка
 
-  // 6. Метка ⑨
-  labels['9'] = [
-    { p: lerp(rE0u, rE0l, 0.5), n: [1, 0, 0], t: [0, 1, 0] },   
-    { p: lerp(lE0u, lE0l, 0.5), n: [-1, 0, 0], t: [0, 1, 0] }   
-  ];
-  // =========================================================
+// 5. Метка ⑨
+labels['9'] = [
+  { p: earPoint(0, 0, +1), n: [1, 0, 0], t: [0, 1, 0] },
+  { p: earPoint(0, 0, -1), n: [-1, 0, 0], t: [0, 1, 0] },
+];
   
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
