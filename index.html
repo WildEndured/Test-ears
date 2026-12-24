@@ -295,9 +295,11 @@ const SHAPE_PARAMS = [
   { key: 'chin_front', label: 'Ⓒ Выступ подбородка',     min: 0.4,  max: 1.4,  step: 0.01, def: 0.85 },
   { key: 'chin_w',     label: 'Ⓒ Ширина подбородка',     min: 0.03, max: 0.6,  step: 0.01, def: 0.22 },
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
-  { key: 'ear_y',   label: '⑨ Посадка уха',   min: -0.5, max: 0.5, step: 0.01, def: 0    },
-  { key: 'ear_len', label: '⑨ Наклон уха',    min: -1,   max: 1,   step: 0.01, def: 0    },
-  { key: 'ear_h',   label: '⑨ Размер уха',    min: 0.2,  max: 1.2, step: 0.01, def: 0.55 }, 
+  // ⑨ Ухо (каркас из 6 точек)
+{ key: 'ear_y',    label: '⑨ Посадка уха',    min: -0.5, max: 0.5, step: 0.01, def: 0    },
+{ key: 'ear_h',    label: '⑨ Высота уха',     min: 0.1,  max: 0.8, step: 0.01, def: 0.35 },
+{ key: 'ear_len',  label: '⑨ Вынос уха',      min: 0,    max: 1,   step: 0.01, def: 0.35 },
+{ key: 'ear_open', label: '⑨ Раствор раковины', min: 0,  max: 1,   step: 0.01, def: 0.4  }, 
 ];                      
   
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
@@ -482,69 +484,67 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 // =========================================================
+// ⑨ УХО: каркас из точек (основание на голове + вынос наружу)
 // =========================================================
-// ⑨ ЧЕЛОВЕЧЕСКОЕ УХО (внешний контур)
-// =========================================================
+const earBaseY = s.ear_y * r0;           // высота центра уха
+const earH     = s.ear_h * r0;           // половина высоты основания
+const earOut   = s.ear_len * 0.45 * r0;  // вынос промежуточных точек наружу
+const earOpen  = s.ear_open * 0.3 * r0;  // раствор внешнего контура по z
 
-// 1. Параметры из ползунков
-const earBaseY  = s.ear_y * r0;          // высота центра уха
-const earScale  = s.ear_h * r0;          // общий размер (высота) уха
-const earTilt   = rad(s.ear_len * 30);   // наклон уха (назад/вперёд), -30..+30°
-const earOut    = 0.15 * r0;             // насколько ухо оттопырено наружу
-
-// 2. Локальная 2D-точка (u — вперёд, v — вверх) -> 3D на поверхности головы
-//    u,v в диапазоне примерно [-0.5..0.5] * earScale
-const earPoint = (u, v, side = 1) => {
-  // поворот наклона
-  const cu = u * Math.cos(earTilt) - v * Math.sin(earTilt);
-  const cv = u * Math.sin(earTilt) + v * Math.cos(earTilt);
-  // базовая точка на сфере (x = cut, y = earBaseY + cv, z = cu)
-  const base = [cut, earBaseY + cv, cu];
-  // оттопыривание наружу + натягивание на сферу
-  const p = surf(base);
-  return side > 0 ? p : mirror(p);
+// Точка на голове (основание)
+const onHead = (y, z) => surf([cut, earBaseY + y, z]);
+// Точка, вынесенная наружу от головы
+const outFrom = (p, out) => {
+  // нормаль в этой точке примерно (1, 0, 0), но возьмём из surf
+  return [p[0] + out, p[1], p[2]];
 };
 
-// 3. Кривые (в локальных u,v, единицы = earScale)
-//    Завиток: замкнутый овал, чуть срезанный спереди-снизу
-const helixUV = [
-  [ 0.15,  0.50], [ 0.30,  0.42], [ 0.38,  0.25],
-  [ 0.36,  0.00], [ 0.28, -0.22], [ 0.12, -0.38],
-  [-0.08, -0.44], [-0.26, -0.36], [-0.36, -0.18],
-  [-0.38,  0.06], [-0.30,  0.30], [-0.12,  0.46],
-];
-//    Противозавиток: дуга внутри, параллельная задней части завитка
-const antiUV = [
-  [ 0.10,  0.30], [ 0.20,  0.20], [ 0.22,  0.00],
-  [ 0.16, -0.18], [ 0.04, -0.28],
-];
-//    Козелок: короткая дуга спереди
-const tragusUV = [
-  [-0.34,  0.10], [-0.30, -0.02], [-0.28, -0.14],
-];
-//    Мочка: короткая линия снизу, замыкает контур
-const lobuleUV = [
-  [-0.20, -0.40], [-0.04, -0.46], [ 0.10, -0.42],
-];
+// --- Точки основания (лежат на голове) ---
+const A_top = onHead(+earH, 0);         // верх основания
+const A_bot = onHead(-earH, 0);         // низ основания
 
-// 4. Преобразуем в 3D и добавляем линии
-const addEarCurve = (uv, closed = false) => {
-  const right = uv.map(([u, v]) => earPoint(u * earScale, v * earScale, +1));
-  const left  = uv.map(([u, v]) => earPoint(u * earScale, v * earScale, -1));
-  add('9', BLUE, right, closed);
-  add('9', BLUE, left,  closed);
-};
+// --- Промежуточные точки (вынесены наружу) ---
+// Верхняя промежуточная: сдвинута наружу и чуть назад
+const B_top_raw = [cut + earOut, earBaseY + earH * 0.8, -earOpen * 0.3];
+const B_top = surf(B_top_raw);
 
-addEarCurve(helixUV,  true);   // завиток — замкнутый
-addEarCurve(antiUV,   false);  // противозавиток
-addEarCurve(tragusUV, false);  // козелок
-addEarCurve(lobuleUV, false);  // мочка
+// Нижняя промежуточная: сдвинута наружу и чуть вперёд
+const B_bot_raw = [cut + earOut, earBaseY - earH * 0.8, +earOpen * 0.3];
+const B_bot = surf(B_bot_raw);
 
-// 5. Метка ⑨
+// --- Замыкающая точка сзади (кончик/задний край) ---
+const C_back_raw = [cut + earOut * 1.3, earBaseY, -earH * 0.1];
+const C_back = surf(C_back_raw);
+
+// --- Строим каркас (рёбра) ---
+// Кольцо основания (на голове)
+add('9', BLUE, [A_top, A_bot]);
+// Кольцо внешнего контура (вынесенное)
+add('9', BLUE, [B_top, C_back, B_bot]);
+// Мостики между кольцами
+add('9', BLUE, [A_top, B_top]);
+add('9', BLUE, [A_bot, B_bot]);
+// Дополнительные рёбра жёсткости (по желанию)
+add('9', BLUE, [A_top, C_back]);
+add('9', BLUE, [A_bot, C_back]);
+
+// --- Зеркалим для левого уха ---
+const mA_top = mirror(A_top), mA_bot = mirror(A_bot);
+const mB_top = mirror(B_top), mB_bot = mirror(B_bot);
+const mC_back = mirror(C_back);
+add('9', BLUE, [mA_top, mA_bot]);
+add('9', BLUE, [mB_top, mC_back, mB_bot]);
+add('9', BLUE, [mA_top, mB_top]);
+add('9', BLUE, [mA_bot, mB_bot]);
+add('9', BLUE, [mA_top, mC_back]);
+add('9', BLUE, [mA_bot, mC_back]);
+
+// --- Метка ⑨ ---
 labels['9'] = [
-  { p: earPoint(0, 0, +1), n: [1, 0, 0], t: [0, 1, 0] },
-  { p: earPoint(0, 0, -1), n: [-1, 0, 0], t: [0, 1, 0] },
+  { p: lerp(A_top, A_bot, 0.5), n: [1, 0, 0], t: [0, 1, 0] },
+  { p: mirror(lerp(A_top, A_bot, 0.5)), n: [-1, 0, 0], t: [0, 1, 0] },
 ];
+// =========================================================
   
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
