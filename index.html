@@ -484,62 +484,45 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 // =========================================================
-// ⑨ УХО: каркас из точек (основание на голове + вынос наружу)
 // =========================================================
-const earBaseY = s.ear_y * r0;           // высота центра уха
-const earH     = s.ear_h * r0;           // половина высоты основания
-const earOut   = s.ear_len * 0.45 * r0;  // вынос промежуточных точек наружу
-const earOpen  = s.ear_open * 0.3 * r0;  // раствор внешнего контура по z
+// ⑨ УХО: 4 точки → каркас-раковина
+//   A_top, A_bot — на голове (основание)
+//   B_top, B_bot — снаружи и чуть назад (форма раковины)
+// =========================================================
+const earY    = s.ear_y * r0;          // высота центра уха
+const earH    = s.ear_h * r0;          // половина высоты основания
+const earOut  = s.ear_len * r0 * 0.5;  // вынос наружу (в +x)
+const earBack = earOut * 1.5;          // сдвиг назад (в -z) для формы
+const zBase   = -0.15 * r0;            // позиция основания по z (чуть за центром)
 
-// Точка на голове (основание)
-const onHead = (y, z) => surf([cut, earBaseY + y, z]);
-// Точка, вынесенная наружу от головы
-const outFrom = (p, out) => {
-  // нормаль в этой точке примерно (1, 0, 0), но возьмём из surf
-  return [p[0] + out, p[1], p[2]];
+// Точка НА ПОВЕРХНОСТИ головы (правый бок, x>0) по (y, z)
+const onSphereR = (y, z) => {
+  const yy = y / (y > 0 ? s.back : 1);
+  const zz = z / (z > 0 ? s.top  : 1);
+  const x  = width * Math.sqrt(Math.max(0, 1 - yy*yy - zz*zz));
+  return surf([x, y, z]);
 };
 
-// --- Точки основания (лежат на голове) ---
-const A_top = onHead(+earH, 0);         // верх основания
-const A_bot = onHead(-earH, 0);         // низ основания
+// --- 2 точки основания (лежат на голове) ---
+const A_top = onSphereR(earY + earH, zBase);
+const A_bot = onSphereR(earY - earH, zBase);
 
-// --- Промежуточные точки (вынесены наружу) ---
-// Верхняя промежуточная: сдвинута наружу и чуть назад
-const B_top_raw = [cut + earOut, earBaseY + earH * 0.8, -earOpen * 0.3];
-const B_top = surf(B_top_raw);
+// --- 2 промежуточные точки (вынесены наружу и назад) ---
+const B_top = [A_top[0] + earOut, earY + earH * 0.7, zBase - earBack];
+const B_bot = [A_bot[0] + earOut, earY - earH * 0.7, zBase - earBack];
 
-// Нижняя промежуточная: сдвинута наружу и чуть вперёд
-const B_bot_raw = [cut + earOut, earBaseY - earH * 0.8, +earOpen * 0.3];
-const B_bot = surf(B_bot_raw);
+// --- Каркас для одной стороны (sx = 1 правое, -1 левое) ---
+const buildEar = (sx) => {
+  const m = (p) => [p[0] * sx, p[1], p[2]];
+  const At = m(A_top), Ab = m(A_bot);
+  const Bt = m(B_top), Bb = m(B_bot);
+  // Замкнутый контур: основание (на голове) → верх → внешняя точка → низ → обратно
+  add('9', BLUE, [At, Bt, Bb, Ab], true);
+};
+buildEar(1);
+buildEar(-1);
 
-// --- Замыкающая точка сзади (кончик/задний край) ---
-const C_back_raw = [cut + earOut * 1.3, earBaseY, -earH * 0.1];
-const C_back = surf(C_back_raw);
-
-// --- Строим каркас (рёбра) ---
-// Кольцо основания (на голове)
-add('9', BLUE, [A_top, A_bot]);
-// Кольцо внешнего контура (вынесенное)
-add('9', BLUE, [B_top, C_back, B_bot]);
-// Мостики между кольцами
-add('9', BLUE, [A_top, B_top]);
-add('9', BLUE, [A_bot, B_bot]);
-// Дополнительные рёбра жёсткости (по желанию)
-add('9', BLUE, [A_top, C_back]);
-add('9', BLUE, [A_bot, C_back]);
-
-// --- Зеркалим для левого уха ---
-const mA_top = mirror(A_top), mA_bot = mirror(A_bot);
-const mB_top = mirror(B_top), mB_bot = mirror(B_bot);
-const mC_back = mirror(C_back);
-add('9', BLUE, [mA_top, mA_bot]);
-add('9', BLUE, [mB_top, mC_back, mB_bot]);
-add('9', BLUE, [mA_top, mB_top]);
-add('9', BLUE, [mA_bot, mB_bot]);
-add('9', BLUE, [mA_top, mC_back]);
-add('9', BLUE, [mA_bot, mC_back]);
-
-// --- Метка ⑨ ---
+// Метка ⑨ — середина основания
 labels['9'] = [
   { p: lerp(A_top, A_bot, 0.5), n: [1, 0, 0], t: [0, 1, 0] },
   { p: mirror(lerp(A_top, A_bot, 0.5)), n: [-1, 0, 0], t: [0, 1, 0] },
