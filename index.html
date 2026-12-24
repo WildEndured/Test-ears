@@ -295,11 +295,9 @@ const SHAPE_PARAMS = [
   { key: 'chin_front', label: 'Ⓒ Выступ подбородка',     min: 0.4,  max: 1.4,  step: 0.01, def: 0.85 },
   { key: 'chin_w',     label: 'Ⓒ Ширина подбородка',     min: 0.03, max: 0.6,  step: 0.01, def: 0.22 },
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
-  // ⑨ Ухо (каркас из 6 точек)
-{ key: 'ear_y',    label: '⑨ Посадка уха',    min: -0.5, max: 0.5, step: 0.01, def: 0    },
-{ key: 'ear_h',    label: '⑨ Высота уха',     min: 0.1,  max: 0.8, step: 0.01, def: 0.35 },
-{ key: 'ear_len',  label: '⑨ Вынос уха',      min: 0,    max: 1,   step: 0.01, def: 0.35 },
-{ key: 'ear_open', label: '⑨ Раствор раковины', min: 0,  max: 1,   step: 0.01, def: 0.4  }, 
+  { key: 'ear_y',    label: '⑨ Основание ушей по z',          min: -0.5, max: 0.5,  step: 0.01, def: 0 },
+  { key: 'ear_len',  label: '⑨ Длина ушей',           min: 0.1,  max: 1.5,  step: 0.01, def: 0.7 },
+  { key: 'ear_h',    label: '⑨ Наклон кончика по z',     min: 0.1,  max: 0.8,  step: 0.01, def: 0.4 }, 
 ];                      
   
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
@@ -484,50 +482,59 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 // =========================================================
-// =========================================================
-// ⑨ УХО: 4 точки → каркас-раковина
-//   A_top, A_bot — на голове (основание)
-//   B_top, B_bot — снаружи и чуть назад (форма раковины)
-// =========================================================
-const earY    = s.ear_y * r0;          // высота центра уха
-const earH    = s.ear_h * r0;          // половина высоты основания
-const earOut  = s.ear_len * r0 * 0.5;  // вынос наружу (в +x)
-const earBack = earOut * 1.5;          // сдвиг назад (в -z) для формы
-const zBase   = -0.15 * r0;            // позиция основания по z (чуть за центром)
+  // ⑨ ТРЕУГОЛЬНЫЕ ЭЛЬФИЙСКИЕ УШИ (ИСПРАВЛЕННЫЕ)
+  // =========================================================
+  
+  // 1. Базовые настройки
+  const earBaseY = s.ear_y * r0;       // Центр основания уха
+  const earHalfH = (s.ear_h * r0) / 2; // Половина высоты уха (для разнесения точек)
+  const earLen = s.ear_len * r0;       // Длина (вылет) уха
+  
+  // 2. Определяем точки для ПРАВОГО уха
+  // E0u: Верхняя точка основания (Центр + половина высоты)
+  const E0u_raw = [cut, earBaseY, 0];
+  
+  // E0l: Нижняя точка основания (Центр - половина высоты)
+  const E0l_raw = [cut, earBaseY, -0.3];
+  
+  // E1: Кончик уха (торчит наружу)
+  // Смещаем кончик чуть выше центра, чтобы ухо выглядело "приподнятым"
+  const E1_raw = [
+    cut + earLen,            
+    earBaseY + earHalfH * 0.5, 
+    earLen * 0.2             
+  ];
 
-// Точка НА ПОВЕРХНОСТИ головы (правый бок, x>0) по (y, z)
-const onSphereR = (y, z) => {
-  const yy = y / (y > 0 ? s.back : 1);
-  const zz = z / (z > 0 ? s.top  : 1);
-  const x  = width * Math.sqrt(Math.max(0, 1 - yy*yy - zz*zz));
-  return surf([x, y, z]);
-};
+  // 3. "Натягиваем" точки на сферу через surf()
+  const rE0u = surf(E0u_raw);
+  const rE0l = surf(E0l_raw);
+  const rE1  = surf(E1_raw);
 
-// --- 2 точки основания (лежат на голове) ---
-const A_top = onSphereR(earY + earH, zBase);
-const A_bot = onSphereR(earY - earH, zBase);
+  // 4. Отражаем для ЛЕВОГО уха
+  const lE0u = mirror(rE0u);
+  const lE0l = mirror(rE0l);
+  const lE1  = mirror(rE1);
 
-// --- 2 промежуточные точки (вынесены наружу и назад) ---
-const B_top = [A_top[0] + earOut, earY + earH * 0.7, zBase - earBack];
-const B_bot = [A_bot[0] + earOut, earY - earH * 0.7, zBase - earBack];
+  // 5. Рисуем 3 линии для каждого уха
+  
+  // Линия 1: Передний край (Верх -> Кончик)
+  add('9', BLUE, [rE0u, rE1]);
+  add('9', BLUE, [lE0u, lE1]);
 
-// --- Каркас для одной стороны (sx = 1 правое, -1 левое) ---
-const buildEar = (sx) => {
-  const m = (p) => [p[0] * sx, p[1], p[2]];
-  const At = m(A_top), Ab = m(A_bot);
-  const Bt = m(B_top), Bb = m(B_bot);
-  // Замкнутый контур: основание (на голове) → верх → внешняя точка → низ → обратно
-  add('9', BLUE, [At, Bt, Bb, Ab], true);
-};
-buildEar(1);
-buildEar(-1);
+  // Линия 2: Задний край (Низ -> Кончик)
+  add('9', BLUE, [rE0l, rE1]);
+  add('9', BLUE, [lE0l, lE1]);
 
-// Метка ⑨ — середина основания
-labels['9'] = [
-  { p: lerp(A_top, A_bot, 0.5), n: [1, 0, 0], t: [0, 1, 0] },
-  { p: mirror(lerp(A_top, A_bot, 0.5)), n: [-1, 0, 0], t: [0, 1, 0] },
-];
-// =========================================================
+  // Линия 3: Основание (Верх -> Низ)
+  add('9', BLUE, [rE0u, rE0l]);
+  add('9', BLUE, [lE0u, lE0l]);
+
+  // 6. Метка ⑨
+  labels['9'] = [
+    { p: lerp(rE0u, rE0l, 0.5), n: [1, 0, 0], t: [0, 1, 0] },   
+    { p: lerp(lE0u, lE0l, 0.5), n: [-1, 0, 0], t: [0, 1, 0] }   
+  ];
+  // =========================================================
   
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
