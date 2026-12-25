@@ -389,45 +389,20 @@ function buildHumanEar(s, { cut, r0, add, labels, mirror }) {
   const cy = s.ear_y * r0;
   const hh = (s.ear_h * r0) / 2;
 
-  // Точка 0 (верх основания) и точка 4 (низ основания)
   const P0 = [cut, cy, +hh];
   const P4 = [cut, cy, -hh];
-
   const back = s.ear_back * r0;
 
-  // Точка 1: от 0 — вверх и наружу
-  const P1 = [
-    P0[0] + s.ear_out1 * r0,
-    cy + back * 0.35,
-    P0[2] + s.ear_up1 * r0,
-  ];
+  const P1 = [P0[0] + s.ear_out1 * r0, cy + back * 0.35, P0[2] + s.ear_up1 * r0];
+  const P2 = [P1[0] + s.ear_out2 * r0, cy + back, P1[2] - s.ear_down2 * r0];
+  const P3 = [P2[0] - s.ear_in3 * r0, cy + back * 0.35, P2[2] - s.ear_down3 * r0];
 
-  // Точка 2: от 1 — вниз и ещё наружу (максимальный выступ)
-  const P2 = [
-    P1[0] + s.ear_out2 * r0,
-    cy + back,
-    P1[2] - s.ear_down2 * r0,
-  ];
-
-  // Точка 3: от 2 — вниз и внутрь
-  const P3 = [
-    P2[0] - s.ear_in3 * r0,
-    cy + back * 0.35,
-    P2[2] - s.ear_down3 * r0,
-  ];
-
-  // Контур: 0 → 1 → 2 → 3 → 4 → (замыкается на 0)
   const contour = rounded([
-    { p: P0 },
-    { p: P1, k: 0.35 },
-    { p: P2, k: 0.50 },
-    { p: P3, k: 0.45 },
-    { p: P4 },
+    { p: P0 }, { p: P1, k: 0.35 }, { p: P2, k: 0.50 }, { p: P3, k: 0.45 }, { p: P4 },
   ], CORNER * 0.6);
   add('9', BLUE, contour.pts, true);
   add('9', BLUE, contour.pts.map(mirror), true);
 
-  // Метка ⑨ — примерно центр уха
   const lp = lerp(P2, [cut, cy, 0], 0.4);
   labels['9'] = [
     { p: lp, n: [1, 0, 0], t: [0, 1, 0] },
@@ -452,11 +427,7 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
     baseHalfH * 0.6 + earUp,
   ];
 
-  const earR = rounded([
-    { p: E0u },
-    { p: E1, k: earSharp },
-    { p: E0l },
-  ], CORNER * 0.5);
+  const earR = rounded([{ p: E0u }, { p: E1, k: earSharp }, { p: E0l }], CORNER * 0.5);
   add('9', BLUE, earR.pts, true);
   add('9', BLUE, earR.pts.map(mirror), true);
 
@@ -528,10 +499,17 @@ function buildHead(input, lift = 0) {
     });
   }
 
-  for (const [id, color, z] of [['2', RED, zEye], ['4', BLUE, zHair], ['5', BLUE, zNose]]) {
+  for (const [id, color, z] of [['2', RED, zEye], ['4', BLUE, zHair]]) {
     const parts = ring(z);
     for (const part of parts) add(id, color, part.pts, part.closed);
     labels[id] = ringLabels(parts);
+  }
+
+  // ⑤ — линия уровня носа (кольцо), метка у кончика носа
+  {
+    const parts = ring(zNose);
+    for (const part of parts) add('5', BLUE, part.pts, part.closed);
+    labels['5'] = ringLabels(parts);
   }
 
   labels['3'] = [];
@@ -565,9 +543,22 @@ function buildHead(input, lift = 0) {
   add('8', BLUE, [CfR, eyeEdge]);
   add('8', BLUE, [CfL, mirror(eyeEdge)]);
 
-  const front = surf(stretch(0, -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU)), zEyeU));
+  // ⑥ Центровой профиль: переносица → нос → подбородок
+  const zPer = zEye - 0.5;
+  const zPerU = zPer / ball.sz(zPer);
+  const yPerU = -Math.sqrt(Math.max(0, 1 - zPerU * zPerU));
+  const pPer_1 = surf(stretch(0, yPerU, zPerU));
+  const pPer_2 = [0, -1.3 * r0, zNose - 0.05 * r0];
+  const pNose  = [0, s.nose_front * r0, zNose + s.nose_z * r0];
   const chinMid = [0, -s.chin_front, zChin];
-  add('6', RED, [front, chinMid]);
+
+  const centerProfile = rounded([
+    { p: pPer_1, k: 0.8 },
+    { p: pPer_2, k: 0 },
+    { p: pNose,  k: 0 },
+    { p: chinMid, k: 0.4 },
+  ], 0.015);
+  add('6', RED, centerProfile.pts);
 
   const out = (p) => norm(p);
   const BR = cornerOf(B);
@@ -575,7 +566,7 @@ function buildHead(input, lift = 0) {
   const jawDir = sub(CfR, BR);
   const cheek = lerp(CfR, eyeEdge, 0.5);
   const cheekDir = sub(eyeEdge, CfR);
-  labels['6'] = [{ p: lerp(front, chinMid, 0.8), n: [0, -1, 0], t: sub(chinMid, front) }];
+  labels['6'] = [{ p: lerp(pPer_1, pPer_2, 0.5), n: [0, -1, 0], t: [0, 0, -1] }];
   labels['7'] = [{ p: jawMid, n: out(jawMid), t: jawDir }, { p: mirror(jawMid), n: out(mirror(jawMid)), t: mirror(jawDir) }];
   labels['8'] = [{ p: cheek, n: out(cheek), t: cheekDir }, { p: mirror(cheek), n: out(mirror(cheek)), t: mirror(cheekDir) }];
   labels['A'] = [{ p: A, n: norm([1, 0, -0.4]) }, { p: mirror(A), n: norm([-1, 0, -0.4]) }];
@@ -1327,7 +1318,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v5';
+const STORE_KEY = 'loomis-head:v6';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
