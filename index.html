@@ -426,8 +426,39 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
   labels['9'] = [earLabel, { ...earLabel, p: mirror(earLabel.p), n: [-1, 0, 0] }];
 }
 
-/* ---- ⑩ Рот (аниме-стиль) ---- */
-function buildMouth(s, { r0, width, ball, surf, stretch, add, labels }) {
+/* ---- ⑩ Рот (аниме-стиль), лежит на линии ⑥ ---- */
+function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProfile }) {
+  // Поиск точки на ломаной centerProfile.pts с заданной z
+  const sampleAtZ = (z) => {
+    const pts = centerProfile.pts;
+    if (!pts.length) return null;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const za = a[2], zb = b[2];
+      if ((z >= Math.min(za, zb) && z <= Math.max(za, zb)) && Math.abs(zb - za) > 1e-6) {
+        const t = (z - za) / (zb - za);
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z];
+      }
+    }
+    const nearest = pts.reduce((best, p) => Math.abs(p[2] - z) < Math.abs(best[2] - z) ? p : best, pts[0]);
+    return [nearest[0], nearest[1], z];
+  };
+
+  // Точка на линии ⑥ с заданной высотой z, смещённая на dx вбок по сфере
+  const pointOnProfile = (dx, z) => {
+    const base = sampleAtZ(z);
+    if (!base) return [dx, -r0, z];
+    const [bx, by, bz] = base;
+    if (Math.abs(dx) < 1e-5) return base;
+    const zu = bz / ball.sz(bz);
+    const xNorm = dx / width;
+    const rho = Math.sqrt(Math.max(0, 1 - xNorm * xNorm - zu * zu));
+    const yOnSphere = -rho;
+    const w = Math.min(1, (Math.abs(dx) / width) * 2);
+    const y = by * (1 - w) + yOnSphere * w;
+    return [dx, y, bz];
+  };
+
   const zNose = -r0;
   const zChin = -r0 - r0 * s.chin_len;
   const zMouth = zNose + (zChin - zNose) * s.mouth_y;
@@ -437,46 +468,41 @@ function buildMouth(s, { r0, width, ball, surf, stretch, add, labels }) {
   const openAmt = s.mouth_open * r0;
   const cornerZ = zMouth + curve;
 
-  const facePoint = (x, z) => {
-    const zu = z / ball.sz(z);
-    const rho = Math.sqrt(Math.max(0, 1 - (x / width) ** 2 - zu * zu));
-    return surf(stretch(x, -rho, zu));
-  };
-
   const midZ = (zMouth + cornerZ) * 0.5;
 
   // Верхняя губа
   add('10', RED, [
-    facePoint(-mouthW, cornerZ),
-    facePoint(-mouthW * 0.55, midZ),
-    facePoint(0, zMouth),
-    facePoint(mouthW * 0.55, midZ),
-    facePoint(mouthW, cornerZ),
+    pointOnProfile(-mouthW, cornerZ),
+    pointOnProfile(-mouthW * 0.55, midZ),
+    pointOnProfile(0, zMouth),
+    pointOnProfile(mouthW * 0.55, midZ),
+    pointOnProfile(mouthW, cornerZ),
   ]);
 
   if (openAmt > 0.005) {
     const lowerCenter = zMouth - openAmt;
     const lowerMid = (cornerZ + lowerCenter) * 0.5;
     add('10', RED, [
-      facePoint(-mouthW, cornerZ),
-      facePoint(-mouthW * 0.55, lowerMid),
-      facePoint(0, lowerCenter),
-      facePoint(mouthW * 0.55, lowerMid),
-      facePoint(mouthW, cornerZ),
+      pointOnProfile(-mouthW, cornerZ),
+      pointOnProfile(-mouthW * 0.55, lowerMid),
+      pointOnProfile(0, lowerCenter),
+      pointOnProfile(mouthW * 0.55, lowerMid),
+      pointOnProfile(mouthW, cornerZ),
     ]);
     if (openAmt > 0.025) {
       const tongueZ = zMouth - openAmt * 0.7;
       const tongueW = mouthW * 0.4;
       add('10', RED, [
-        facePoint(-tongueW, zMouth - openAmt * 0.5),
-        facePoint(0, tongueZ),
-        facePoint(tongueW, zMouth - openAmt * 0.5),
+        pointOnProfile(-tongueW, zMouth - openAmt * 0.5),
+        pointOnProfile(0, tongueZ),
+        pointOnProfile(tongueW, zMouth - openAmt * 0.5),
       ]);
     }
   }
 
+  const labelP = pointOnProfile(0, zMouth - openAmt * 0.5 - 0.06);
   labels['10'] = [
-    { p: facePoint(0, zMouth - openAmt * 0.5 - 0.06), n: [0, -1, 0], t: [1, 0, 0] },
+    { p: labelP, n: [0, -1, 0], t: [1, 0, 0] },
   ];
 }
 
@@ -604,8 +630,8 @@ function buildHead(input, lift = 0) {
   ], 0.015);
   add('6', RED, centerProfile.pts);
 
-  // ⑩ Рот
-  buildMouth(s, { r0, width, ball, surf, stretch, add, labels });
+  // ⑩ Рот — на линии ⑥
+  buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProfile });
 
   const out = (p) => norm(p);
   const BR = cornerOf(B);
@@ -1364,7 +1390,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v7';
+const STORE_KEY = 'loomis-head:v8';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
