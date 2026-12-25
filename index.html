@@ -304,19 +304,22 @@ const SHAPE_PARAMS = [
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
   { key: 'ear_kind',   def: 'human', type: 'switch' },
   { key: 'ear_y',      label: '⑨ Глубина уха',           min: -0.5, max: 0.5,  step: 0.01, def: 0,    mode: 'both' },
-  // --- Человеческое ухо: E0u -> E1 -> E2 -> E3 -> E0l ---
-  { key: 'ear_h',          label: '⑨ Высота основания',      min: 0.4,  max: 1.4,  step: 0.01, def: 1.0,  mode: 'human' },
-  { key: 'ear_out',        label: '⑨ E1: выступ вбок',       min: 0.05, max: 0.5,  step: 0.01, def: 0.2,  mode: 'human' },
-  { key: 'ear_top',        label: '⑨ E1: подъём вверх',      min: 0.0,  max: 0.8,  step: 0.01, def: 0.25, mode: 'human' },
-  { key: 'ear_back',       label: '⑨ E1: смещение вглубь',   min: 0.0,  max: 1.2,  step: 0.01, def: 0.5,  mode: 'human' },
-  { key: 'ear_down',       label: '⑨ E1→E2: спуск вниз',     min: 0.3,  max: 1.5,  step: 0.01, def: 0.7,  mode: 'human' },
-  { key: 'ear_lobe_angle', label: '⑨ E2→E3: угол',           min: -80,  max: 0,    step: 1,    def: -45,  unit: '°', mode: 'human' },
-  { key: 'ear_lobe_len',   label: '⑨ E2→E3: длина',          min: 0.1,  max: 0.6,  step: 0.01, def: 0.25, mode: 'human' },
+
+  // --- Человеческое ухо: 0 → 1 → 2 → 3 → 4 → 0 ---
+  { key: 'ear_h',      label: '⑨ 0–4: Высота основания', min: 0.4, max: 1.4,  step: 0.01, def: 1.0,  mode: 'human' },
+  { key: 'ear_out1',   label: '⑨ 0→1: Выступ наружу',    min: 0.0, max: 0.5,  step: 0.01, def: 0.26, mode: 'human' },
+  { key: 'ear_up1',    label: '⑨ 0→1: Подъём вверх',     min: 0.0, max: 0.6,  step: 0.01, def: 0.18, mode: 'human' },
+  { key: 'ear_out2',   label: '⑨ 1→2: Выступ наружу',    min: 0.0, max: 0.5,  step: 0.01, def: 0.24, mode: 'human' },
+  { key: 'ear_down2',  label: '⑨ 1→2: Спуск вниз',       min: 0.2, max: 1.2,  step: 0.01, def: 0.55, mode: 'human' },
+  { key: 'ear_in3',    label: '⑨ 2→3: Сужение внутрь',   min: 0.0, max: 0.6,  step: 0.01, def: 0.28, mode: 'human' },
+  { key: 'ear_down3',  label: '⑨ 2→3: Спуск вниз',       min: 0.1, max: 1.2,  step: 0.01, def: 0.58, mode: 'human' },
+  { key: 'ear_back',   label: '⑨ 1–2–3: Выступ назад',   min: 0.0, max: 1.2,  step: 0.01, def: 0.45, mode: 'human' },
+
   // --- Эльфийское ухо ---
-  { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1,  max: 1.5,  step: 0.01, def: 0.7,  mode: 'elf' },
-  { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0,  step: 0.01, def: 0.4,  mode: 'elf' },
-  { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40,  max: 40,   step: 1,    def: 0,    unit: '°', mode: 'elf' },
-  { key: 'ear_sharp',  label: '⑨ Острота кончика',       min: 0.15, max: 1,    step: 0.01, def: 0.7,  mode: 'elf' },
+  { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1, max: 1.5,  step: 0.01, def: 0.7,  mode: 'elf' },
+  { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0, step: 0.01, def: 0.4,  mode: 'elf' },
+  { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40, max: 40,   step: 1,    def: 0,    unit: '°', mode: 'elf' },
+  { key: 'ear_sharp',  label: '⑨ Острота кончика',       min: 0.15, max: 1,   step: 0.01, def: 0.7,  mode: 'elf' },
 ];
 
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
@@ -379,63 +382,58 @@ function rounded(items, radius) {
   return { pts: out, corners };
 }
 
-/* ---- ⑨ Человеческое ухо: E0u → E1 → E2 → E3 → E0l ---- */
+/* ---- ⑨ Человеческое ухо: 0 → 1 → 2 → 3 → 4 ---- */
 function buildHumanEar(s, { cut, r0, add, labels, mirror }) {
-  // 1. Две точки основания (как у эльфов, на срезе головы)
   const cy = s.ear_y * r0;
-  const baseHalfH = (s.ear_h * r0) / 2;
-  const E0u = [cut, cy, +baseHalfH];
-  const E0l = [cut, cy, -baseHalfH];
+  const hh = (s.ear_h * r0) / 2;
 
-  // 2. E1: от E0u со смещением вверх, вбок и вглубь
-  const out = s.ear_out * r0;
-  const top = s.ear_top * r0;
+  // Точка 0 (верх основания) и точка 4 (низ основания)
+  const P0 = [cut, cy, +hh];
+  const P4 = [cut, cy, -hh];
+
   const back = s.ear_back * r0;
-  const E1 = [cut + out, cy + back, baseHalfH + top];
 
-  // 3. E2: от E1 вниз
-  const down = s.ear_down * r0;
-  const E2 = [cut + out, cy + back, baseHalfH + top - down];
-
-  // 4. E3: от E2 под углом (в плоскости y-z)
-  //    θ = 0 → строго вниз; θ < 0 → вниз и вперёд (к лицу)
-  const lobeAng = rad(s.ear_lobe_angle);
-  const lobeLen = s.ear_lobe_len * r0;
-  const E3 = [
-    cut + out * 0.5,
-    E2[1] + lobeLen * Math.sin(lobeAng),
-    E2[2] - lobeLen * Math.cos(lobeAng),
+  // Точка 1: от 0 — вверх и наружу
+  const P1 = [
+    P0[0] + s.ear_out1 * r0,
+    cy + back * 0.35,
+    P0[2] + s.ear_up1 * r0,
   ];
 
-  // 5. Контур (замкнутый): E0u → E1 → E2 → E3 → E0l → обратно к E0u
+  // Точка 2: от 1 — вниз и ещё наружу (максимальный выступ)
+  const P2 = [
+    P1[0] + s.ear_out2 * r0,
+    cy + back,
+    P1[2] - s.ear_down2 * r0,
+  ];
+
+  // Точка 3: от 2 — вниз и внутрь
+  const P3 = [
+    P2[0] - s.ear_in3 * r0,
+    cy + back * 0.35,
+    P2[2] - s.ear_down3 * r0,
+  ];
+
+  // Контур: 0 → 1 → 2 → 3 → 4 → (замыкается на 0)
   const contour = rounded([
-    { p: E0u },
-    { p: E1, k: 0.4 },
-    { p: E2, k: 0.35 },
-    { p: E3, k: 0.5 },
-    { p: E0l },
+    { p: P0 },
+    { p: P1, k: 0.35 },
+    { p: P2, k: 0.50 },
+    { p: P3, k: 0.45 },
+    { p: P4 },
   ], CORNER * 0.6);
   add('9', BLUE, contour.pts, true);
   add('9', BLUE, contour.pts.map(mirror), true);
 
-  // 6. Внутренняя линия (антихеликс) — одна дуга внутри уха
-  const inner = rounded([
-    { p: [cut + out * 0.25, cy + back * 0.2, baseHalfH * 0.2] },
-    { p: [cut + out * 0.4, cy + back * 0.45, baseHalfH * 0.5 + top * 0.3], k: 0.4 },
-    { p: [cut + out * 0.3, cy + back * 0.35, -baseHalfH * 0.25] },
-  ], CORNER * 0.4);
-  add('9', BLUE, inner.pts);
-  add('9', BLUE, inner.pts.map(mirror));
-
-  // 7. Метка ⑨
-  const lp = [cut + out * 0.4, cy + back * 0.35, 0];
+  // Метка ⑨ — примерно центр уха
+  const lp = lerp(P2, [cut, cy, 0], 0.4);
   labels['9'] = [
     { p: lp, n: [1, 0, 0], t: [0, 1, 0] },
     { p: mirror(lp), n: [-1, 0, 0], t: [0, 1, 0] },
   ];
 }
 
-/* ---- ⑨ Эльфийское ухо (без изменений) ---- */
+/* ---- ⑨ Эльфийское ухо ---- */
 function buildElfEar(s, { cut, r0, add, labels, mirror }) {
   const earBaseY = s.ear_y * r0;
   const earLen   = s.ear_len * r0;
@@ -459,14 +457,6 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
   ], CORNER * 0.5);
   add('9', BLUE, earR.pts, true);
   add('9', BLUE, earR.pts.map(mirror), true);
-
-  const innerR = rounded([
-    { p: lerp(E0u, E0l, 0.18) },
-    { p: lerp(lerp(E0u, E1, 0.55), lerp(E0l, E1, 0.55), 0.5), k: 0.45 },
-    { p: lerp(E0l, E1, 0.32) },
-  ], CORNER * 0.35);
-  add('9', BLUE, innerR.pts);
-  add('9', BLUE, innerR.pts.map(mirror));
 
   const earLabel = { p: lerp(E0u, E0l, 0.5), n: [1, 0, 0], t: [0, 0, 1] };
   labels['9'] = [earLabel, { ...earLabel, p: mirror(earLabel.p), n: [-1, 0, 0] }];
@@ -594,7 +584,7 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 
-  // ⑨ Уши — человеческие или эльфийские
+  // ⑨ Уши
   if (s.ear_kind === 'human') buildHumanEar(s, { cut, r0, add, labels, mirror });
   else buildElfEar(s, { cut, r0, add, labels, mirror });
 
@@ -611,8 +601,9 @@ const PRESETS = [
   { id: 'child',    label: 'Ребёнок',   values: { r0: 0.58, eye: -0.6,  jaw_len: 0.20, jaw_x: 0.60, chin_len: 0.65, chin_w: 0.25 } },
   { id: 'human',    label: 'Человек',   values: {
       r0: 0.68, eye: 0.0, jaw_len: 0.40, jaw_x: 0.62, chin_len: 1.0, chin_w: 0.22,
-      ear_kind: 'human', ear_h: 1.0, ear_out: 0.2, ear_top: 0.25, ear_back: 0.5,
-      ear_down: 0.7, ear_lobe_angle: -45, ear_lobe_len: 0.25, ear_y: 0,
+      ear_kind: 'human', ear_y: 0, ear_h: 1.0,
+      ear_out1: 0.26, ear_up1: 0.18, ear_out2: 0.24, ear_down2: 0.55,
+      ear_in3: 0.28, ear_down3: 0.58, ear_back: 0.45,
   }},
   { id: 'elf',      label: 'Эльф',      values: {
       r0: 0.66, eye: -0.15, jaw_len: 0.32, jaw_x: 0.56, chin_len: 0.9, chin_w: 0.15,
@@ -1334,7 +1325,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v4';
+const STORE_KEY = 'loomis-head:v5';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
@@ -1481,8 +1472,8 @@ for (const [btn, key] of [['toggle-sphere', 'sphere'], ['toggle-labels', 'labels
 const EAR_DEFAULTS = {
   human: {
     ear_y: 0, ear_h: 1.0,
-    ear_out: 0.2, ear_top: 0.25, ear_back: 0.5,
-    ear_down: 0.7, ear_lobe_angle: -45, ear_lobe_len: 0.25,
+    ear_out1: 0.26, ear_up1: 0.18, ear_out2: 0.24, ear_down2: 0.55,
+    ear_in3: 0.28, ear_down3: 0.58, ear_back: 0.45,
   },
   elf: { ear_y: 0, ear_len: 0.7, ear_up: 0.4, ear_tilt: 0, ear_sharp: 0.7 },
 };
