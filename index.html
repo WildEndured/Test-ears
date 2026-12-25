@@ -296,6 +296,10 @@ const SHAPE_PARAMS = [
   { key: 'forehead',   label: '④ Линия волос',           min: 0.3,  max: 1.4,  step: 0.01, def: 1 },
   { key: 'nose_front', label: 'Нос: выступ',             min: -2.5, max: -0.5, step: 0.01, def: -1.7 },
   { key: 'nose_z',     label: 'Нос: высота',             min: -1.0, max: 0.5,  step: 0.01, def: -0.3 },
+  { key: 'mouth_y',    label: '⑩ Рот: положение',        min: 0.1,  max: 0.7,  step: 0.01, def: 0.35 },
+  { key: 'mouth_w',    label: '⑩ Рот: ширина',           min: 0.05, max: 0.5,  step: 0.01, def: 0.2 },
+  { key: 'mouth_curve',label: '⑩ Рот: улыбка',           min: -0.15,max: 0.15, step: 0.005,def: 0 },
+  { key: 'mouth_open', label: '⑩ Рот: открытость',       min: 0,    max: 0.3,  step: 0.005,def: 0 },
   { key: 'jaw_start',  label: 'Ⓐ Начало челюсти',        min: -60,  max: 60,   step: 1,    def: 0,  unit: '°' },
   { key: 'jaw_len',    label: '⑦ Длина челюсти',         min: 0,    max: 1.2,  step: 0.01, def: 0.4 },
   { key: 'jaw_tilt',   label: '⑦ Наклон челюсти',        min: -40,  max: 70,   step: 1,    def: 10, unit: '°' },
@@ -306,8 +310,6 @@ const SHAPE_PARAMS = [
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
   { key: 'ear_kind',   def: 'human', type: 'switch' },
   { key: 'ear_y',      label: '⑨ Глубина уха',           min: -0.5, max: 0.5,  step: 0.01, def: 0,    mode: 'both' },
-
-  // --- Человеческое ухо: 0 → 1 → 2 → 3 → 4 → 0 ---
   { key: 'ear_h',      label: '⑨ 0–4: Высота основания', min: 0.4, max: 1.4,  step: 0.01, def: 1.0,  mode: 'human' },
   { key: 'ear_out1',   label: '⑨ 0→1: Выступ наружу',    min: 0.0, max: 0.5,  step: 0.01, def: 0.26, mode: 'human' },
   { key: 'ear_up1',    label: '⑨ 0→1: Подъём вверх',     min: 0.0, max: 0.6,  step: 0.01, def: 0.18, mode: 'human' },
@@ -316,8 +318,6 @@ const SHAPE_PARAMS = [
   { key: 'ear_in3',    label: '⑨ 2→3: Сужение внутрь',   min: 0.0, max: 0.6,  step: 0.01, def: 0.28, mode: 'human' },
   { key: 'ear_down3',  label: '⑨ 2→3: Спуск вниз',       min: 0.1, max: 1.2,  step: 0.01, def: 0.58, mode: 'human' },
   { key: 'ear_back',   label: '⑨ 1–2–3: Выступ назад',   min: 0.0, max: 1.2,  step: 0.01, def: 0.45, mode: 'human' },
-
-  // --- Эльфийское ухо ---
   { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1, max: 1.5,  step: 0.01, def: 0.7,  mode: 'elf' },
   { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0, step: 0.01, def: 0.4,  mode: 'elf' },
   { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40, max: 40,   step: 1,    def: 0,    unit: '°', mode: 'elf' },
@@ -384,25 +384,19 @@ function rounded(items, radius) {
   return { pts: out, corners };
 }
 
-/* ---- ⑨ Человеческое ухо: 0 → 1 → 2 → 3 → 4 ---- */
+/* ---- ⑨ Человеческое ухо ---- */
 function buildHumanEar(s, { cut, r0, add, labels, mirror }) {
   const cy = s.ear_y * r0;
   const hh = (s.ear_h * r0) / 2;
-
   const P0 = [cut, cy, +hh];
   const P4 = [cut, cy, -hh];
   const back = s.ear_back * r0;
-
   const P1 = [P0[0] + s.ear_out1 * r0, cy + back * 0.35, P0[2] + s.ear_up1 * r0];
   const P2 = [P1[0] + s.ear_out2 * r0, cy + back, P1[2] - s.ear_down2 * r0];
   const P3 = [P2[0] - s.ear_in3 * r0, cy + back * 0.35, P2[2] - s.ear_down3 * r0];
-
-  const contour = rounded([
-    { p: P0 }, { p: P1, k: 0.35 }, { p: P2, k: 0.50 }, { p: P3, k: 0.45 }, { p: P4 },
-  ], CORNER * 0.6);
+  const contour = rounded([{ p: P0 }, { p: P1, k: 0.35 }, { p: P2, k: 0.50 }, { p: P3, k: 0.45 }, { p: P4 }], CORNER * 0.6);
   add('9', BLUE, contour.pts, true);
   add('9', BLUE, contour.pts.map(mirror), true);
-
   const lp = lerp(P2, [cut, cy, 0], 0.4);
   labels['9'] = [
     { p: lp, n: [1, 0, 0], t: [0, 1, 0] },
@@ -418,7 +412,6 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
   const earTilt  = rad(s.ear_tilt);
   const earSharp = s.ear_sharp;
   const baseHalfH = 0.2 * r0;
-
   const E0u = [cut, earBaseY,  baseHalfH];
   const E0l = [cut, earBaseY, -baseHalfH];
   const E1 = [
@@ -426,13 +419,65 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
     earBaseY + earLen * Math.sin(earTilt) + baseHalfH * 0.25,
     baseHalfH * 0.6 + earUp,
   ];
-
   const earR = rounded([{ p: E0u }, { p: E1, k: earSharp }, { p: E0l }], CORNER * 0.5);
   add('9', BLUE, earR.pts, true);
   add('9', BLUE, earR.pts.map(mirror), true);
-
   const earLabel = { p: lerp(E0u, E0l, 0.5), n: [1, 0, 0], t: [0, 0, 1] };
   labels['9'] = [earLabel, { ...earLabel, p: mirror(earLabel.p), n: [-1, 0, 0] }];
+}
+
+/* ---- ⑩ Рот (аниме-стиль) ---- */
+function buildMouth(s, { r0, width, ball, surf, stretch, add, labels }) {
+  const zNose = -r0;
+  const zChin = -r0 - r0 * s.chin_len;
+  const zMouth = zNose + (zChin - zNose) * s.mouth_y;
+
+  const mouthW = s.mouth_w * r0;
+  const curve = s.mouth_curve * r0;
+  const openAmt = s.mouth_open * r0;
+  const cornerZ = zMouth + curve;
+
+  const facePoint = (x, z) => {
+    const zu = z / ball.sz(z);
+    const rho = Math.sqrt(Math.max(0, 1 - (x / width) ** 2 - zu * zu));
+    return surf(stretch(x, -rho, zu));
+  };
+
+  const midZ = (zMouth + cornerZ) * 0.5;
+
+  // Верхняя губа
+  add('10', RED, [
+    facePoint(-mouthW, cornerZ),
+    facePoint(-mouthW * 0.55, midZ),
+    facePoint(0, zMouth),
+    facePoint(mouthW * 0.55, midZ),
+    facePoint(mouthW, cornerZ),
+  ]);
+
+  if (openAmt > 0.005) {
+    const lowerCenter = zMouth - openAmt;
+    const lowerMid = (cornerZ + lowerCenter) * 0.5;
+    add('10', RED, [
+      facePoint(-mouthW, cornerZ),
+      facePoint(-mouthW * 0.55, lowerMid),
+      facePoint(0, lowerCenter),
+      facePoint(mouthW * 0.55, lowerMid),
+      facePoint(mouthW, cornerZ),
+    ]);
+    if (openAmt > 0.025) {
+      const tongueZ = zMouth - openAmt * 0.7;
+      const tongueW = mouthW * 0.4;
+      add('10', RED, [
+        facePoint(-tongueW, zMouth - openAmt * 0.5),
+        facePoint(0, tongueZ),
+        facePoint(tongueW, zMouth - openAmt * 0.5),
+      ]);
+    }
+  }
+
+  labels['10'] = [
+    { p: facePoint(0, zMouth - openAmt * 0.5 - 0.06), n: [0, -1, 0], t: [1, 0, 0] },
+  ];
 }
 
 function buildHead(input, lift = 0) {
@@ -505,7 +550,6 @@ function buildHead(input, lift = 0) {
     labels[id] = ringLabels(parts);
   }
 
-  // ⑤ — линия уровня носа (кольцо), метка у кончика носа
   {
     const parts = ring(zNose);
     for (const part of parts) add('5', BLUE, part.pts, part.closed);
@@ -560,6 +604,9 @@ function buildHead(input, lift = 0) {
   ], 0.015);
   add('6', RED, centerProfile.pts);
 
+  // ⑩ Рот
+  buildMouth(s, { r0, width, ball, surf, stretch, add, labels });
+
   const out = (p) => norm(p);
   const BR = cornerOf(B);
   const jawMid = lerp(BR, CfR, 0.5);
@@ -577,7 +624,6 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 
-  // ⑨ Уши
   if (s.ear_kind === 'human') buildHumanEar(s, { cut, r0, add, labels, mirror });
   else buildElfEar(s, { cut, r0, add, labels, mirror });
 
@@ -621,8 +667,8 @@ function readThemeColors() {
 }
 
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, HOME_Y = 0.18, LIFT = 0.35, ZOOM_MIN = 0.3, ZOOM_MAX = 6, SPHERE_OPACITY = 0.55;
-const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
-const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', 9: 'blue', A: 'ink', B: 'ink', C: 'ink' };
+const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨', 10: '⑩', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
+const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', 9: 'blue', 10: 'red', A: 'ink', B: 'ink', C: 'ink' };
 const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 
 class GeoBuilder {
@@ -1318,7 +1364,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v6';
+const STORE_KEY = 'loomis-head:v7';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
@@ -1424,6 +1470,7 @@ const syncers = [];
 const SHAPE_GROUPS = {
   cut:       'Голова (сфера)',
   eye:       'Лицо',
+  mouth_y:   'Рот',
   jaw_start: 'Челюсть',
   chin_len:  'Подбородок',
   ear_y:     'Уши',
