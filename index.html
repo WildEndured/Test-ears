@@ -24,6 +24,7 @@
       --pill: 999px;
       --guide-red: #f03e6e;
       --guide-blue: #3b7cff;
+      --guide-hair: #ffb84d;
       --sphere: #d4ccdc;
       --label-halo: #ffffff;
       --font-head: "Mochiy Pop One", "Jua", "Zen Maru Gothic", sans-serif;
@@ -52,6 +53,7 @@
     .guide-label { position: absolute; left: 0; top: 0; font: 700 17px/1 var(--font-body); text-shadow: var(--halo); white-space: nowrap; will-change: transform; }
     .guide-label--red { color: var(--guide-red); }
     .guide-label--blue { color: var(--guide-blue); }
+    .guide-label--hair { color: var(--guide-hair); }
     .guide-label--ink { color: var(--ink); }
 
     .title { position: absolute; left: 32px; top: 28px; pointer-events: none; }
@@ -104,11 +106,9 @@
     .slider output { grid-area: value; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--accent-ink); line-height: 1.4; }
     .slider input { grid-area: range; }
 
-    /* Скрытие слайдеров по типу ушей */
     body[data-ear-kind="human"] .slider[data-mode]:not([data-mode="human"]):not([data-mode="both"]) { display: none; }
     body[data-ear-kind="elf"]   .slider[data-mode]:not([data-mode="elf"]):not([data-mode="both"])   { display: none; }
     body[data-ear-kind="fox"]   .slider[data-mode]:not([data-mode="fox"]):not([data-mode="both"])   { display: none; }
-    /* Скрытие переключателя "сбоку/на макушке" для человеческих и эльфийских */
     body[data-ear-kind="human"] #ear-place-tabs,
     body[data-ear-kind="elf"]   #ear-place-tabs { display: none; }
 
@@ -322,7 +322,7 @@ const SHAPE_PARAMS = [
   { key: 'ear_place',  def: 'side',  type: 'switch' },
   { key: 'ear_y',      label: '⑨ Глубина уха',           min: -0.5, max: 0.5,  step: 0.01, def: 0,    mode: 'both' },
 
-  // --- Человеческое ухо: 0 → 1 → 2 → 3 → 4 → 0 ---
+  // Человеческое ухо
   { key: 'ear_h',      label: '⑨ 0–4: Высота основания', min: 0.4, max: 1.4,  step: 0.01, def: 1.0,  mode: 'human' },
   { key: 'ear_out1',   label: '⑨ 0→1: Выступ наружу',    min: 0.0, max: 0.5,  step: 0.01, def: 0.26, mode: 'human' },
   { key: 'ear_up1',    label: '⑨ 0→1: Подъём вверх',     min: 0.0, max: 0.6,  step: 0.01, def: 0.18, mode: 'human' },
@@ -332,24 +332,33 @@ const SHAPE_PARAMS = [
   { key: 'ear_down3',  label: '⑨ 2→3: Спуск вниз',       min: 0.1, max: 1.2,  step: 0.01, def: 0.58, mode: 'human' },
   { key: 'ear_back',   label: '⑨ 1–2–3: Выступ назад',   min: 0.0, max: 1.2,  step: 0.01, def: 0.45, mode: 'human' },
 
-  // --- Эльфийское ухо ---
+  // Эльфийское ухо
   { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1, max: 1.5,  step: 0.01, def: 0.7,  mode: 'elf' },
   { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0, step: 0.01, def: 0.4,  mode: 'elf' },
   { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40, max: 40,   step: 1,    def: 0,    unit: '°', mode: 'elf' },
   { key: 'ear_sharp',  label: '⑨ Острота кончика',       min: 0.15, max: 1,   step: 0.01, def: 0.7,  mode: 'elf' },
 
-  // --- Лисьи уши ---
+  // Лисьи уши
   { key: 'fox_len',    label: '⑨ Лиса: длина',           min: 1.0,  max: 3.0, step: 0.01, def: 1.8,  mode: 'fox' },
   { key: 'fox_width',  label: '⑨ Лиса: ширина основания',min: 0.2,  max: 0.9, step: 0.01, def: 0.5,  mode: 'fox' },
   { key: 'fox_up',     label: '⑨ Лиса: подъём кончика',  min: -0.5, max: 2.0, step: 0.01, def: 1.0,  mode: 'fox' },
   { key: 'fox_tilt',   label: '⑨ Лиса: наклон вперёд',   min: -60,  max: 60,  step: 1,    def: 0,    unit: '°', mode: 'fox' },
   { key: 'fox_sharp',  label: '⑨ Лиса: острота',         min: 0.15, max: 1,   step: 0.01, def: 0.85, mode: 'fox' },
-  { key: 'fox_spread', label: '⑨ Лиса: от центра',       min: 0.1,  max: 0.7, step: 0.01, def: 0.35, mode: 'fox' },
+  { key: 'fox_spread', label: '⑨ Лиса: от центра',       min: 0.0,  max: 0.7, step: 0.01, def: 0.35, mode: 'fox' },
   { key: 'fox_depth',  label: '⑨ Лиса: к затылку',       min: -0.3, max: 0.5, step: 0.01, def: 0.05, mode: 'fox' },
+  { key: 'fox_yaw',    label: '⑨ Лиса: поворот (макушка)',min: -180, max: 180, step: 1,   def: 90,   unit: '°', mode: 'fox' },
+
+  // Волосы
+  { key: 'hair_front_len', label: '⑪ Волосы: чёлка',     min: 0,   max: 0.8, step: 0.01, def: 0.35 },
+  { key: 'hair_side_len',  label: '⑪ Волосы: бок',       min: 0,   max: 2.5, step: 0.01, def: 1.2 },
+  { key: 'hair_back_len',  label: '⑪ Волосы: зад',       min: 0,   max: 2.5, step: 0.01, def: 1.5 },
+  { key: 'hair_extra_len', label: '⑪ Ахоге: длина',      min: 0,   max: 0.8, step: 0.01, def: 0.35 },
+  { key: 'hair_density',   label: '⑪ Волосы: прядей',    min: 2,   max: 12,  step: 1,    def: 6 },
+  { key: 'hair_lift',      label: '⑪ Волосы: отступ',    min: 0,   max: 0.3, step: 0.01, def: 0.04 },
 ];
 
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
-const RED = 'red', BLUE = 'blue';
+const RED = 'red', BLUE = 'blue', HAIR = 'hair';
 const CORNER = 0.05, EYE_X = 0.6, MAX_Z = 0.98, LOOP_SEGMENTS = 128;
 const EAR_KINDS = ['human', 'elf', 'fox'];
 
@@ -478,10 +487,26 @@ function buildFoxEar(s, { cut, r0, width, ball, surf, stretch, add, labels, mirr
     E0l = surf(stretch(nx, ny + dY, zAt(ny + dY)));
 
     const mid = lerp(E0u, E0l, 0.5);
+
+    // Yaw: 0° = кончик смотрит строго вперёд (в сторону лица),
+    // 90° = в сторону (вбок), 180° = назад.
+    // Ось вращения — вертикаль через центр основания.
+    const yaw = rad(s.fox_yaw);
+    const baseDir = [0, -1, 0];  // вперёд (лицо)
+    const dir = [
+      baseDir[0] * Math.cos(yaw) - baseDir[1] * Math.sin(yaw),
+      baseDir[0] * Math.sin(yaw) + baseDir[1] * Math.cos(yaw),
+      0,
+    ];
+
+    // Подъём вверх + наклон в направлении dir
+    const horiz = L * Math.cos(tilt);
+    const vert  = L * Math.sin(tilt);
+
     E1 = [
-      mid[0] + L * (0.35 + 0.35 * Math.sin(tilt)),
-      mid[1] + L * Math.cos(tilt) * 0.35,
-      mid[2] + L * 0.85 + up,
+      mid[0] + dir[0] * horiz,
+      mid[1] + dir[1] * horiz,
+      mid[2] + L * 0.85 + up + vert * 0.5,
     ];
   } else {
     // Крепление сбоку
@@ -578,6 +603,90 @@ function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProf
   labels['10'] = [
     { p: labelP, n: [0, -1, 0], t: [1, 0, 0] },
   ];
+}
+
+/* ---- ⑪ Волосы (прямые) ---- */
+function buildHair(s, { r0, surf, stretch, add, labels }) {
+  if (s.hair_density < 2) return;
+
+  const θ0   = Math.acos(Math.min(1, Math.max(-1, s.forehead)));
+  const lift = s.hair_lift * r0;
+  const N    = Math.round(s.hair_density);
+
+  // Точка на сфере с отступом lift по нормали
+  const spherePt = (θ, φ) => {
+    const sx = Math.sin(θ) * Math.cos(φ);
+    const sy = Math.sin(θ) * Math.sin(φ);
+    const sz = Math.cos(θ);
+    // stretch ожидает «сплющенные» координаты — умножаем на r0
+    return surf(stretch(sx * r0, sy * r0, sz * r0));
+  };
+
+  // Одна прядь: φ — направление, len — длина в единицах (не ×r0)
+  const strand = (φ, lenAbs) => {
+    const lenR = lenAbs * r0;
+    const pts = [spherePt(θ0, φ)];
+    const θMax = Math.PI / 2;
+    const θEnd = θ0 + lenR / r0;
+
+    if (θEnd <= θMax) {
+      for (let i = 1; i <= 4; i++)
+        pts.push(spherePt(θ0 + (θEnd - θ0) * (i / 4), φ));
+    } else {
+      for (let i = 1; i <= 4; i++)
+        pts.push(spherePt(θ0 + (θMax - θ0) * (i / 4), φ));
+      const eq = pts[pts.length - 1];
+      const drop = lenR - r0 * (θMax - θ0);
+      for (let i = 1; i <= 3; i++)
+        pts.push([eq[0], eq[1], eq[2] - drop * (i / 3)]);
+    }
+    return pts;
+  };
+
+  // Передняя зона (чёлка)
+  const φFront0 = -Math.PI / 2;
+  const φFrontSpread = Math.PI / 3;
+  for (let i = 0; i < N; i++) {
+    const t = N === 1 ? 0.5 : i / (N - 1);
+    const φ = φFront0 - φFrontSpread + 2 * φFrontSpread * t;
+    const raw = strand(φ, s.hair_front_len).map(p => ({ p }));
+    const pts = rounded(raw, CORNER * 0.3).pts;
+    add('11', HAIR, pts);
+  }
+
+  // Боковая зона (правый и левый бок)
+  for (const side of [0, Math.PI]) {
+    for (let i = 0; i < N; i++) {
+      const t = N === 1 ? 0.5 : i / (N - 1);
+      const φ = side - 0.7 + 1.4 * t;
+      const raw = strand(φ, s.hair_side_len).map(p => ({ p }));
+      const pts = rounded(raw, CORNER * 0.3).pts;
+      add('11', HAIR, pts);
+    }
+  }
+
+  // Задняя зона
+  const φBack = Math.PI / 2;
+  for (let i = 0; i < N; i++) {
+    const t = N === 1 ? 0.5 : i / (N - 1);
+    const φ = φBack - 0.8 + 1.6 * t;
+    const raw = strand(φ, s.hair_back_len).map(p => ({ p }));
+    const pts = rounded(raw, CORNER * 0.3).pts;
+    add('11', HAIR, pts);
+  }
+
+  // Ахоге
+  if (s.hair_extra_len > 0.01) {
+    const L = s.hair_extra_len * r0;
+    const A = spherePt(0.15, -Math.PI / 2 + 0.3);
+    const B = [A[0] + L * 0.4, A[1] - L * 0.15, A[2] + L * 0.9];
+    const pts = rounded([{ p: A }, { p: lerp(A, B, 0.5), k: 0.4 }, { p: B }], CORNER * 0.4).pts;
+    add('11', HAIR, pts);
+  }
+
+  // Метка ⑪
+  const lp = spherePt(θ0, -Math.PI / 2);
+  labels['11'] = [{ p: lp, n: [0, -1, 0], t: [1, 0, 0] }];
 }
 
 const EAR_BUILDERS = {
@@ -728,8 +837,11 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 
-  // ⑨ Уши — через таблицу билдеров
+  // ⑨ Уши
   (EAR_BUILDERS[s.ear_kind] ?? buildHumanEar)(s, { cut, r0, width, ball, surf, stretch, add, labels, mirror });
+
+  // ⑪ Волосы
+  buildHair(s, { r0, surf, stretch, add, labels });
 
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
@@ -756,7 +868,7 @@ const PRESETS = [
       r0: 0.68, eye: 0, jaw_len: 0.35, jaw_x: 0.6, chin_len: 0.9, chin_w: 0.18,
       ear_kind: 'fox', ear_place: 'top',
       ear_y: 0, fox_len: 1.9, fox_width: 0.55, fox_up: 1.1,
-      fox_tilt: 0, fox_sharp: 0.9, fox_spread: 0.35, fox_depth: 0.05,
+      fox_tilt: 0, fox_sharp: 0.9, fox_spread: 0.35, fox_depth: 0.05, fox_yaw: 90,
   }},
 ];
 function presetShape(id) {
@@ -767,18 +879,18 @@ function presetShape(id) {
 /* ==================================================================
  * 3. THREE.JS РЕНДЕР
  * ================================================================== */
-const COLORS = { red: '#f03e6e', blue: '#3b7cff', gray: '#d4ccdc' };
+const COLORS = { red: '#f03e6e', blue: '#3b7cff', gray: '#d4ccdc', hair: '#ffb84d' };
 function readThemeColors() {
   const cs = getComputedStyle(document.documentElement);
-  for (const [key, prop] of [['red', '--guide-red'], ['blue', '--guide-blue'], ['gray', '--sphere']]) {
+  for (const [key, prop] of [['red', '--guide-red'], ['blue', '--guide-blue'], ['gray', '--sphere'], ['hair', '--guide-hair']]) {
     const v = cs.getPropertyValue(prop).trim();
     if (v) COLORS[key] = v;
   }
 }
 
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, HOME_Y = 0.18, LIFT = 0.35, ZOOM_MIN = 0.3, ZOOM_MAX = 6, SPHERE_OPACITY = 0.55;
-const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨', 10: '⑩', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
-const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', 9: 'blue', 10: 'red', A: 'ink', B: 'ink', C: 'ink' };
+const LABEL_TEXT = { 1: '①', 2: '②', 3: '③', 4: '④', 5: '⑤', 6: '⑥', 7: '⑦', 8: '⑧', 9: '⑨', 10: '⑩', 11: '⑪', A: 'Ⓐ', B: 'Ⓑ', C: 'Ⓒ' };
+const LABEL_COLOR = { 1: 'red', 2: 'red', 3: 'red', 6: 'red', 4: 'blue', 5: 'blue', 7: 'blue', 8: 'blue', 9: 'blue', 10: 'red', 11: 'hair', A: 'ink', B: 'ink', C: 'ink' };
 const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 
 class GeoBuilder {
@@ -885,9 +997,12 @@ function addTube(g, pts, closed, r) {
 
 function buildGeometries(shape, line) {
   const head = buildHead(shape, line * LIFT);
-  const red = new GeoBuilder(), blue = new GeoBuilder();
-  for (const l of head.lines) addTube(l.color === RED ? red : blue, l.pts.map(v3), l.closed, line);
-  return { head, sphere: sphereGeometry(head.solid), red: red.geometry(), blue: blue.geometry() };
+  const red = new GeoBuilder(), blue = new GeoBuilder(), hair = new GeoBuilder();
+  for (const l of head.lines) {
+    const target = l.color === RED ? red : (l.color === HAIR ? hair : blue);
+    addTube(target, l.pts.map(v3), l.closed, line);
+  }
+  return { head, sphere: sphereGeometry(head.solid), red: red.geometry(), blue: blue.geometry(), hair: hair.geometry() };
 }
 
 function solveLinear(M, b) {
@@ -942,7 +1057,8 @@ class HeadView {
     this.sphere = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({ color: COLORS.gray, gradientMap: gradient, transparent: true, opacity: SPHERE_OPACITY, depthWrite: false }));
     this.redLines = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.red }));
     this.blueLines = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.blue }));
-    this.head.add(this.sphereDepth, this.sphere, this.redLines, this.blueLines);
+    this.hairLines = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.hair, transparent: true, opacity: 0.85 }));
+    this.head.add(this.sphereDepth, this.sphere, this.redLines, this.blueLines, this.hairLines);
 
     this.applyColors();
 
@@ -963,12 +1079,13 @@ class HeadView {
 
   setShape(shape, line) {
     const built = buildGeometries(shape, line);
-    for (const m of [this.sphereDepth, this.redLines, this.blueLines]) m.geometry?.dispose();
+    for (const m of [this.sphereDepth, this.redLines, this.blueLines, this.hairLines]) m.geometry?.dispose();
     this.headData = built.head;
     this.sphereDepth.geometry = built.sphere;
     this.sphere.geometry = built.sphere;
     this.redLines.geometry = built.red;
     this.blueLines.geometry = built.blue;
+    this.hairLines.geometry = built.hair;
     this.requestRender();
   }
 
@@ -977,6 +1094,7 @@ class HeadView {
     this.sphere.material.color.set(COLORS.gray);
     this.redLines.material.color.set(COLORS.red);
     this.blueLines.material.color.set(COLORS.blue);
+    this.hairLines.material.color.set(COLORS.hair);
     this.requestRender();
   }
 
@@ -1345,6 +1463,7 @@ async function buildGLB(shape, line, { clearSphere = false } = {}) {
     ...(clearSphere ? [['sphere-clear', g.sphere.clone(), mat('#ffffff', 'clear', { transparent: true, opacity: 0.55, depthWrite: false })]] : []),
     ['lines-red', g.red, mat(COLORS.red, 'red')],
     ['lines-blue', g.blue, mat(COLORS.blue, 'blue')],
+    ['lines-hair', g.hair, mat(COLORS.hair, 'hair')],
   ];
   for (const [name, geo, m] of parts) {
     geo.scale(0.09, 0.09, 0.09); geo.name = name;
@@ -1474,7 +1593,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v9';
+const STORE_KEY = 'loomis-head:v10';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
@@ -1578,12 +1697,13 @@ function makeSlider(host, p, idPrefix, get, set, fmt) {
 
 const syncers = [];
 const SHAPE_GROUPS = {
-  cut:       'Голова (сфера)',
-  eye:       'Лицо',
-  mouth_y:   'Рот',
-  jaw_start: 'Челюсть',
-  chin_len:  'Подбородок',
-  ear_y:     'Уши',
+  cut:              'Голова (сфера)',
+  eye:              'Лицо',
+  mouth_y:          'Рот',
+  jaw_start:        'Челюсть',
+  chin_len:         'Подбородок',
+  ear_y:            'Уши',
+  hair_front_len:   'Волосы',
 };
 for (const p of SHAPE_PARAMS) {
   if (p.type === 'switch') continue;
@@ -1629,7 +1749,7 @@ const EAR_DEFAULTS = {
   fox: {
     ear_y: 0, ear_place: 'top',
     fox_len: 1.8, fox_width: 0.5, fox_up: 1.0, fox_tilt: 0,
-    fox_sharp: 0.85, fox_spread: 0.35, fox_depth: 0.05,
+    fox_sharp: 0.85, fox_spread: 0.35, fox_depth: 0.05, fox_yaw: 90,
   },
 };
 function syncEarKind() {
