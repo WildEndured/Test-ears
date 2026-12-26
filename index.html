@@ -104,8 +104,13 @@
     .slider output { grid-area: value; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--accent-ink); line-height: 1.4; }
     .slider input { grid-area: range; }
 
-    body[data-ear-kind="human"] .slider[data-mode="elf"] { display: none; }
-    body[data-ear-kind="elf"]   .slider[data-mode="human"] { display: none; }
+    /* Скрытие слайдеров по типу ушей */
+    body[data-ear-kind="human"] .slider[data-mode]:not([data-mode="human"]):not([data-mode="both"]) { display: none; }
+    body[data-ear-kind="elf"]   .slider[data-mode]:not([data-mode="elf"]):not([data-mode="both"])   { display: none; }
+    body[data-ear-kind="fox"]   .slider[data-mode]:not([data-mode="fox"]):not([data-mode="both"])   { display: none; }
+    /* Скрытие переключателя "сбоку/на макушке" для человеческих и эльфийских */
+    body[data-ear-kind="human"] #ear-place-tabs,
+    body[data-ear-kind="elf"]   #ear-place-tabs { display: none; }
 
     input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; }
     input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: var(--track); border-radius: var(--pill); }
@@ -248,6 +253,11 @@
           <div class="tabs" role="tablist" id="ear-kind-tabs" style="margin-bottom:10px">
             <button class="btn" type="button" data-ear-kind="human" aria-selected="true">Человеческие</button>
             <button class="btn" type="button" data-ear-kind="elf"   aria-selected="false">Эльфийские</button>
+            <button class="btn" type="button" data-ear-kind="fox"   aria-selected="false">Лисьи</button>
+          </div>
+          <div class="tabs" role="tablist" id="ear-place-tabs" style="margin-bottom:10px">
+            <button class="btn" type="button" data-ear-place="side" aria-selected="true">Сбоку</button>
+            <button class="btn" type="button" data-ear-place="top"  aria-selected="false">На макушке</button>
           </div>
           <div class="sliders" id="shape-sliders"></div>
         </div>
@@ -309,7 +319,10 @@ const SHAPE_PARAMS = [
   { key: 'chin_w',     label: 'Ⓒ Ширина подбородка',     min: 0.03, max: 0.6,  step: 0.01, def: 0.22 },
   { key: 'chin_round', label: 'Ⓒ Скругление подбородка', min: 0, max: 1, step: 0.01, def: 0.5 },
   { key: 'ear_kind',   def: 'human', type: 'switch' },
+  { key: 'ear_place',  def: 'side',  type: 'switch' },
   { key: 'ear_y',      label: '⑨ Глубина уха',           min: -0.5, max: 0.5,  step: 0.01, def: 0,    mode: 'both' },
+
+  // --- Человеческое ухо: 0 → 1 → 2 → 3 → 4 → 0 ---
   { key: 'ear_h',      label: '⑨ 0–4: Высота основания', min: 0.4, max: 1.4,  step: 0.01, def: 1.0,  mode: 'human' },
   { key: 'ear_out1',   label: '⑨ 0→1: Выступ наружу',    min: 0.0, max: 0.5,  step: 0.01, def: 0.26, mode: 'human' },
   { key: 'ear_up1',    label: '⑨ 0→1: Подъём вверх',     min: 0.0, max: 0.6,  step: 0.01, def: 0.18, mode: 'human' },
@@ -318,22 +331,40 @@ const SHAPE_PARAMS = [
   { key: 'ear_in3',    label: '⑨ 2→3: Сужение внутрь',   min: 0.0, max: 0.6,  step: 0.01, def: 0.28, mode: 'human' },
   { key: 'ear_down3',  label: '⑨ 2→3: Спуск вниз',       min: 0.1, max: 1.2,  step: 0.01, def: 0.58, mode: 'human' },
   { key: 'ear_back',   label: '⑨ 1–2–3: Выступ назад',   min: 0.0, max: 1.2,  step: 0.01, def: 0.45, mode: 'human' },
+
+  // --- Эльфийское ухо ---
   { key: 'ear_len',    label: '⑨ Длина уха',             min: 0.1, max: 1.5,  step: 0.01, def: 0.7,  mode: 'elf' },
   { key: 'ear_up',     label: '⑨ Наклон кончика вверх',  min: -0.5, max: 1.0, step: 0.01, def: 0.4,  mode: 'elf' },
   { key: 'ear_tilt',   label: '⑨ Наклон вперёд',         min: -40, max: 40,   step: 1,    def: 0,    unit: '°', mode: 'elf' },
   { key: 'ear_sharp',  label: '⑨ Острота кончика',       min: 0.15, max: 1,   step: 0.01, def: 0.7,  mode: 'elf' },
+
+  // --- Лисьи уши ---
+  { key: 'fox_len',    label: '⑨ Лиса: длина',           min: 1.0,  max: 3.0, step: 0.01, def: 1.8,  mode: 'fox' },
+  { key: 'fox_width',  label: '⑨ Лиса: ширина основания',min: 0.2,  max: 0.9, step: 0.01, def: 0.5,  mode: 'fox' },
+  { key: 'fox_up',     label: '⑨ Лиса: подъём кончика',  min: -0.5, max: 2.0, step: 0.01, def: 1.0,  mode: 'fox' },
+  { key: 'fox_tilt',   label: '⑨ Лиса: наклон вперёд',   min: -60,  max: 60,  step: 1,    def: 0,    unit: '°', mode: 'fox' },
+  { key: 'fox_sharp',  label: '⑨ Лиса: острота',         min: 0.15, max: 1,   step: 0.01, def: 0.85, mode: 'fox' },
+  { key: 'fox_spread', label: '⑨ Лиса: от центра',       min: 0.1,  max: 0.7, step: 0.01, def: 0.35, mode: 'fox' },
+  { key: 'fox_depth',  label: '⑨ Лиса: к затылку',       min: -0.3, max: 0.5, step: 0.01, def: 0.05, mode: 'fox' },
 ];
 
 const LINE_PARAM = { key: 'line', label: 'Толщина линии', min: 0.002, max: 0.05, step: 0.001, def: 0.012 };
 const RED = 'red', BLUE = 'blue';
 const CORNER = 0.05, EYE_X = 0.6, MAX_Z = 0.98, LOOP_SEGMENTS = 128;
+const EAR_KINDS = ['human', 'elf', 'fox'];
 
 function defaultShape() { const s = {}; for (const p of SHAPE_PARAMS) s[p.key] = p.def; return s; }
 function clampShape(input) {
   const s = {};
   for (const p of SHAPE_PARAMS) {
-    if (p.type === 'switch') s[p.key] = (input?.[p.key] === 'elf' || input?.[p.key] === 'human') ? input[p.key] : p.def;
-    else { const v = Number(input?.[p.key]); s[p.key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def; }
+    if (p.type === 'switch') {
+      if (p.key === 'ear_kind') s[p.key] = EAR_KINDS.includes(input?.[p.key]) ? input[p.key] : p.def;
+      else if (p.key === 'ear_place') s[p.key] = (input?.[p.key] === 'top') ? 'top' : 'side';
+      else s[p.key] = p.def;
+    } else {
+      const v = Number(input?.[p.key]);
+      s[p.key] = Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.def;
+    }
   }
   return s;
 }
@@ -426,9 +457,54 @@ function buildElfEar(s, { cut, r0, add, labels, mirror }) {
   labels['9'] = [earLabel, { ...earLabel, p: mirror(earLabel.p), n: [-1, 0, 0] }];
 }
 
+/* ---- ⑨ Лисьи уши (side / top) ---- */
+function buildFoxEar(s, { cut, r0, width, ball, surf, stretch, add, labels, mirror }) {
+  const L     = s.fox_len   * r0;
+  const W     = s.fox_width * r0;
+  const up    = s.fox_up    * r0;
+  const tilt  = rad(s.fox_tilt);
+  const sharp = s.fox_sharp;
+
+  let E0u, E0l, E1;
+
+  if (s.ear_place === 'top') {
+    // Крепление на макушке
+    const nx = s.fox_spread;
+    const ny = s.fox_depth;
+    const dY = Math.max(0.02, W / r0);
+    const zAt = (y) => Math.sqrt(Math.max(0.01, 1 - nx * nx - y * y));
+
+    E0u = surf(stretch(nx, ny - dY, zAt(ny - dY)));
+    E0l = surf(stretch(nx, ny + dY, zAt(ny + dY)));
+
+    const mid = lerp(E0u, E0l, 0.5);
+    E1 = [
+      mid[0] + L * (0.35 + 0.35 * Math.sin(tilt)),
+      mid[1] + L * Math.cos(tilt) * 0.35,
+      mid[2] + L * 0.85 + up,
+    ];
+  } else {
+    // Крепление сбоку
+    const earBaseY = s.ear_y * r0;
+    E0u = [cut, earBaseY, +W];
+    E0l = [cut, earBaseY, -W];
+    E1 = [
+      cut + L * Math.cos(tilt),
+      earBaseY + L * Math.sin(tilt) + W * 0.25,
+      W * 0.6 + up,
+    ];
+  }
+
+  const earR = rounded([{ p: E0u }, { p: E1, k: sharp }, { p: E0l }], CORNER * 0.5);
+  add('9', BLUE, earR.pts, true);
+  add('9', BLUE, earR.pts.map(mirror), true);
+
+  const earLabel = { p: lerp(E0u, E0l, 0.5), n: [1, 0, 0], t: [0, 0, 1] };
+  labels['9'] = [earLabel, { ...earLabel, p: mirror(earLabel.p), n: [-1, 0, 0] }];
+}
+
 /* ---- ⑩ Рот (аниме-стиль), лежит на линии ⑥ ---- */
 function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProfile }) {
-  // Поиск точки на ломаной centerProfile.pts с заданной z
   const sampleAtZ = (z) => {
     const pts = centerProfile.pts;
     if (!pts.length) return null;
@@ -444,7 +520,6 @@ function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProf
     return [nearest[0], nearest[1], z];
   };
 
-  // Точка на линии ⑥ с заданной высотой z, смещённая на dx вбок по сфере
   const pointOnProfile = (dx, z) => {
     const base = sampleAtZ(z);
     if (!base) return [dx, -r0, z];
@@ -470,7 +545,6 @@ function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProf
 
   const midZ = (zMouth + cornerZ) * 0.5;
 
-  // Верхняя губа
   add('10', RED, [
     pointOnProfile(-mouthW, cornerZ),
     pointOnProfile(-mouthW * 0.55, midZ),
@@ -505,6 +579,12 @@ function buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProf
     { p: labelP, n: [0, -1, 0], t: [1, 0, 0] },
   ];
 }
+
+const EAR_BUILDERS = {
+  human: buildHumanEar,
+  elf:   buildElfEar,
+  fox:   buildFoxEar,
+};
 
 function buildHead(input, lift = 0) {
   const s = clampShape(input);
@@ -613,7 +693,6 @@ function buildHead(input, lift = 0) {
   add('8', BLUE, [CfR, eyeEdge]);
   add('8', BLUE, [CfL, mirror(eyeEdge)]);
 
-  // ⑥ Центровой профиль: переносица → нос → подбородок
   const zPer = zEye - 0.5;
   const zPerU = zPer / ball.sz(zPer);
   const yPerU = -Math.sqrt(Math.max(0, 1 - zPerU * zPerU));
@@ -630,7 +709,6 @@ function buildHead(input, lift = 0) {
   ], 0.015);
   add('6', RED, centerProfile.pts);
 
-  // ⑩ Рот — на линии ⑥
   buildMouth(s, { r0, width, ball, surf, stretch, add, labels, centerProfile });
 
   const out = (p) => norm(p);
@@ -650,8 +728,8 @@ function buildHead(input, lift = 0) {
   const eyeY = -Math.sqrt(Math.max(0, 1 - zEyeU * zEyeU - (eyeX / width) ** 2));
   const landmarks = { eyes: [[eyeX, eyeY, zEye], [-eyeX, eyeY, zEye]], chin: chinMid };
 
-  if (s.ear_kind === 'human') buildHumanEar(s, { cut, r0, add, labels, mirror });
-  else buildElfEar(s, { cut, r0, add, labels, mirror });
+  // ⑨ Уши — через таблицу билдеров
+  (EAR_BUILDERS[s.ear_kind] ?? buildHumanEar)(s, { cut, r0, width, ball, surf, stretch, add, labels, mirror });
 
   return { lines, labels, landmarks, solid: { width, cut, r0, top: s.top, back: s.back } };
 }
@@ -673,6 +751,12 @@ const PRESETS = [
   { id: 'elf',      label: 'Эльф',      values: {
       r0: 0.66, eye: -0.15, jaw_len: 0.32, jaw_x: 0.56, chin_len: 0.9, chin_w: 0.15,
       ear_kind: 'elf', ear_len: 1.25, ear_up: 0.85, ear_tilt: -8, ear_sharp: 0.95, ear_y: 0,
+  }},
+  { id: 'fox',      label: 'Лиса',      values: {
+      r0: 0.68, eye: 0, jaw_len: 0.35, jaw_x: 0.6, chin_len: 0.9, chin_w: 0.18,
+      ear_kind: 'fox', ear_place: 'top',
+      ear_y: 0, fox_len: 1.9, fox_width: 0.55, fox_up: 1.1,
+      fox_tilt: 0, fox_sharp: 0.9, fox_spread: 0.35, fox_depth: 0.05,
   }},
 ];
 function presetShape(id) {
@@ -1390,7 +1474,7 @@ function setupScrollbar(scroller, bar) {
 /* ==================================================================
  * 5. MAIN
  * ================================================================== */
-const STORE_KEY = 'loomis-head:v8';
+const STORE_KEY = 'loomis-head:v9';
 const DEV = new URLSearchParams(location.search).has('dev');
 const HISTORY_MAX = 100;
 const SLOTS = [{ id: 'front', label: 'Анфас' }, { id: 'side', label: 'Профиль' }, { id: 'oblique', label: '3/4' }];
@@ -1542,6 +1626,11 @@ const EAR_DEFAULTS = {
     ear_in3: 0.28, ear_down3: 0.58, ear_back: 0.45,
   },
   elf: { ear_y: 0, ear_len: 0.7, ear_up: 0.4, ear_tilt: 0, ear_sharp: 0.7 },
+  fox: {
+    ear_y: 0, ear_place: 'top',
+    fox_len: 1.8, fox_width: 0.5, fox_up: 1.0, fox_tilt: 0,
+    fox_sharp: 0.85, fox_spread: 0.35, fox_depth: 0.05,
+  },
 };
 function syncEarKind() {
   const kind = state.shape.ear_kind;
@@ -1557,6 +1646,24 @@ for (const b of document.querySelectorAll('[data-ear-kind]')) {
     pushHistory();
     state.shape.ear_kind = kind;
     Object.assign(state.shape, EAR_DEFAULTS[kind]);
+    state.preset = null;
+    syncAll(); applyShape(); save();
+  });
+}
+
+function syncEarPlace() {
+  const place = state.shape.ear_place;
+  document.body.dataset.earPlace = place;
+  for (const b of document.querySelectorAll('[data-ear-place]')) {
+    b.setAttribute('aria-selected', String(b.dataset.earPlace === place));
+  }
+}
+for (const b of document.querySelectorAll('[data-ear-place]')) {
+  b.addEventListener('click', () => {
+    const place = b.dataset.earPlace;
+    if (state.shape.ear_place === place) return;
+    pushHistory();
+    state.shape.ear_place = place;
     state.preset = null;
     syncAll(); applyShape(); save();
   });
@@ -1655,7 +1762,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
 });
 
-function syncAll() { for (const s of syncers) s(); renderPresets(); renderDisplay(); syncEarKind(); }
+function syncAll() { for (const s of syncers) s(); renderPresets(); renderDisplay(); syncEarKind(); syncEarPlace(); }
 
 syncAll(); applyShape(); renderUnderlay();
 setupScrollbar($('panel-body'), $('panel-scrollbar'));
