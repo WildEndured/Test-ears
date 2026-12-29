@@ -2,170 +2,37 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Голова + пряди v9</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голова + чёлка v7</title>
 <style>
-  :root {
-    --bg: #fff7fa;
-    --surface: #ffffff;
-    --ink: #3a2b3f;
-    --ink-2: #7a6880;
-    --accent: #ff5c93;
-    --accent-ink: #c2255c;
-    --pressed: #ffd9e6;
-    --chip: #ece6ff;
-    --track: #ffe3ee;
-    --edge: #f6cddc;
-    --edge-w: 1.5px;
-    --card-shadow: 0 3px 0 #f6d6e2;
-    --btn-shadow: 0 2px 0 #f6cddc;
-    --radius: 18px;
-    --pill: 999px;
-    --panel-w: 340px;
-    --font-head: "Mochiy Pop One", "Jua", "Zen Maru Gothic", sans-serif;
-    --font-body: "Zen Maru Gothic", "Jua", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
-  }
+  :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; overflow: hidden; }
-  button, input, select { font: inherit; color: inherit; }
-
-  .app {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--panel-w);
-    grid-template-rows: minmax(0, 1fr);
-    height: 100dvh;
-  }
-
-  .stage { position: relative; overflow: hidden; min-width: 0; background: var(--bg); }
+  body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 system-ui, sans-serif; overflow: hidden; }
+  .app { display: grid; grid-template-columns: 1fr 320px; height: 100dvh; }
+  @media (max-width: 720px) { .app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } }
+  .stage { position: relative; overflow: hidden; }
   .gl { position: absolute; inset: 0; }
-  .gl canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  .gl canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   .gl canvas:active { cursor: grabbing; }
-
-  .panel {
-    position: relative; min-width: 0; min-height: 0;
-    background: var(--bg);
-    display: flex; flex-direction: column;
-    border-left: var(--edge-w) solid var(--track);
-  }
-  .panel-body {
-    overflow-x: hidden; overflow-y: auto; flex: 1;
-    overscroll-behavior: contain;
-    padding: 14px 26px 14px 14px;
-    scrollbar-width: none;
-  }
-  .panel-body::-webkit-scrollbar { display: none; }
-
-  .scrollbar {
-    position: absolute; right: 4px; top: 12px; bottom: 12px; width: 16px;
-    border-radius: var(--pill); background: var(--track);
-    cursor: pointer; touch-action: none;
-  }
-  .scrollbar[hidden] { display: none; }
-  .scrollbar-thumb {
-    position: absolute; left: 2px; right: 2px; top: 0; min-height: 44px;
-    border-radius: var(--pill); background: var(--accent); opacity: 0.55;
-    transition: opacity 0.12s; cursor: grab;
-  }
-  .scrollbar:hover .scrollbar-thumb, .scrollbar.dragging .scrollbar-thumb { opacity: 0.9; }
-
-  .sec {
-    padding-bottom: 14px; margin-bottom: 12px;
-    background: var(--surface); border-radius: var(--radius);
-    box-shadow: var(--card-shadow);
-  }
-  .sec-h {
-    display: flex; align-items: center; margin: 0 0 10px;
-    padding: 14px 14px 0; font: 400 15px/1 var(--font-head);
-  }
-  .sec-h span { background: var(--chip); padding: 7px 14px 6px; border-radius: var(--pill); }
-  .sec-body { padding: 0 16px; }
-
-  .slider {
-    display: grid; grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "label value" "range range";
-    column-gap: 8px; font-size: 13px; margin-bottom: 4px;
-  }
-  .slider label { grid-area: label; font-weight: 700; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .slider output { grid-area: value; text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; color: var(--accent-ink); line-height: 1.4; }
-  .slider input { grid-area: range; }
-
-  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; margin: 0; background: transparent; cursor: pointer; }
-  input[type="range"]::-webkit-slider-runnable-track { height: 6px; background: var(--track); border-radius: var(--pill); }
-  input[type="range"]::-moz-range-track { height: 6px; background: var(--track); border-radius: var(--pill); }
-  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; margin-top: -6px; background: var(--accent); border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); }
-  input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; background: var(--accent); border: 3px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--accent); }
-
-  select {
-    width: 100%; padding: 8px 10px;
-    border: var(--edge-w) solid var(--edge);
-    border-radius: 10px; background: var(--surface);
-    font: inherit; cursor: pointer;
-  }
-
-  .hint { font-size: 12px; color: var(--ink-2); margin: 8px 0 0; line-height: 1.5; }
-
-  /* Карточки прядей */
-  #strand-cards { display: grid; gap: 8px; margin-top: 8px; }
-  .strand-card {
-    border: 1px solid #ead4dd; border-radius: 10px;
-    padding: 8px 10px 4px; background: #fdf5f8;
-  }
-  .strand-header {
-    display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px;
-  }
-  .strand-header label { display: flex; align-items: center; gap: 5px; font-weight: 700; cursor: pointer; }
-  .strand-header input[type=checkbox] { accent-color: var(--accent); }
-  .strand-mini { display: grid; gap: 2px; }
-  .strand-mini .row {
-    display: grid; grid-template-columns: 82px 1fr 32px;
-    gap: 6px; align-items: center; font-size: 12px;
-  }
-  .strand-mini .row output { color: var(--accent-ink); text-align: right; font-variant-numeric: tabular-nums; }
-  .strand-mini input[type=range] { width: 100%; }
-
-  .btn {
-    min-height: 34px; padding: 5px 14px;
-    border: var(--edge-w) solid var(--edge); border-radius: var(--pill);
-    background: var(--surface); box-shadow: var(--btn-shadow);
-    font-weight: 700; font-size: 13px; line-height: 1.3;
-    cursor: pointer; white-space: nowrap;
-    transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
-  }
-  .btn:hover { background: color-mix(in srgb, var(--pressed) 45%, var(--surface)); }
-  .btn:active { transform: translateY(2px); box-shadow: none; }
-
-  .add-strand {
-    margin-top: 10px; width: 100%;
-    padding: 8px 12px;
-    border: 1.5px dashed var(--edge); border-radius: 10px;
-    background: transparent; cursor: pointer;
-    color: var(--ink-2); font-weight: 700;
-  }
-  .add-strand:hover { background: var(--surface); color: var(--ink); }
-
-  .sheet-handle { display: none; }
-
-  @media (max-width: 767px) {
-    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-    .panel { height: 50px; border-top: var(--edge-w) solid var(--track); border-left: 0; }
-    .panel.open { height: min(56dvh, 520px); }
-    .panel:not(.open) .panel-body { display: none; }
-    .panel-body { padding: 0 26px 10px 10px; }
-    .scrollbar { top: 54px; }
-    .sheet-handle {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      height: 48px; flex: none; border: 0; background: var(--bg);
-      font: 400 15px/1 var(--font-head); cursor: pointer; position: relative;
-    }
-    .sheet-handle::before {
-      content: ""; position: absolute; top: 6px; left: 50%;
-      width: 40px; height: 4px; margin-left: -20px;
-      border-radius: var(--pill); background: var(--track);
-    }
-    .sheet-handle::after { content: "▲"; font-size: 10px; color: var(--accent-ink); }
-    .panel.open .sheet-handle::after { content: "▼"; }
-  }
+  .gl canvas.fit-cursor, .gl canvas.fit-cursor:active { cursor: crosshair; }
+  .panel { background: var(--bg); padding: 16px 20px; overflow-y: auto; }
+  h2 { margin: 0 0 12px; font-size: 16px; }
+  h3 { margin: 16px 0 8px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
+  .slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-bottom: 10px; font-size: 13px; }
+  .slider label { font-weight: 700; }
+  .slider output { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .slider input { grid-column: 1/-1; width: 100%; accent-color: var(--accent); }
+  .hint { font-size: 12px; color: var(--ink-2); margin: 12px 0 0; line-height: 1.5; }
+  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .btn { font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border-radius: 8px;
+         border: 1px solid #e8d3de; background: #fff; color: var(--ink); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .fit-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%;
+             background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
+             transform: translate(-50%,-50%); pointer-events: none; z-index: 5; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
@@ -174,30 +41,35 @@
 <body>
 <div class="app">
   <main class="stage"><div class="gl" id="gl"></div></main>
-  <aside class="panel" id="panel">
-    <button class="sheet-handle" id="sheet-handle" type="button" aria-expanded="false">Настройки</button>
-    <div class="panel-body" id="panel-body">
+  <aside class="panel">
+    <h2>Форма головы</h2>
 
-      <section class="sec">
-        <h2 class="sec-h"><span>Голова</span></h2>
-        <div class="sec-body">
-          <div class="slider"><label for="forehead">Линия волос ④</label><output id="forehead-val"></output><input type="range" id="forehead" min="0.3" max="1.4" step="0.01"></div>
-          <div class="slider"><label for="eye">Уровень глаз ②</label><output id="eye-val"></output><input type="range" id="eye" min="-0.9" max="0.9" step="0.01"></div>
-        </div>
-      </section>
-
-      <section class="sec">
-        <h2 class="sec-h"><span>Причёска</span></h2>
-        <div class="sec-body">
-          <select id="hair-preset"></select>
-          <div id="strand-cards"></div>
-          <button class="add-strand" id="add-strand" type="button">+ добавить прядь</button>
-          <p class="hint">tipLocal: y&lt;0 — вперёд, z — по вертикали от вершины (1 = вершина).</p>
-        </div>
-      </section>
-
+    <h3>Ракурс</h3>
+    <div class="btnrow">
+      <button class="btn" id="view-front">Анфас</button>
+      <button class="btn" id="view-profile">Профиль</button>
+      <button class="btn" id="view-34">3/4</button>
+      <button class="btn" id="view-reset">Сброс</button>
     </div>
-    <div class="scrollbar" id="panel-scrollbar" aria-hidden="true"><div class="scrollbar-thumb"></div></div>
+    <div class="btnrow">
+      <button class="btn" id="fit-toggle">Подгонка по 3 точкам</button>
+      <button class="btn" id="fit-next" disabled>Другой ракурс</button>
+    </div>
+    <p class="hint" id="fit-status">ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.</p>
+
+    <h3>Голова</h3>
+    <div class="slider"><label for="forehead">Линия волос ④</label><output id="forehead-val"></output><input type="range" id="forehead" min="0.3" max="1.4" step="0.01"></div>
+    <div class="slider"><label for="eye">Уровень глаз ②</label><output id="eye-val"></output><input type="range" id="eye" min="-0.9" max="0.9" step="0.01"></div>
+
+    <h3>Чёлка</h3>
+    <div class="slider"><label for="hair_length">Длина</label><output id="hair_length-val"></output><input type="range" id="hair_length" min="0.2" max="1.5" step="0.01"></div>
+    <div class="slider"><label for="hair_volume">Объём</label><output id="hair_volume-val"></output><input type="range" id="hair_volume" min="0.02" max="0.35" step="0.01"></div>
+    <div class="slider"><label for="hair_bangs_arc">Дуга по лбу</label><output id="hair_bangs_arc-val"></output><input type="range" id="hair_bangs_arc" min="0.2" max="1.2" step="0.01"></div>
+    <div class="slider"><label for="hair_bangs_spread">Доп. разлёт (середина)</label><output id="hair_bangs_spread-val"></output><input type="range" id="hair_bangs_spread" min="0" max="0.6" step="0.01"></div>
+    <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
+    <div class="slider"><label for="hair_tip">Острота кончика</label><output id="hair_tip-val"></output><input type="range" id="hair_tip" min="0" max="0.3" step="0.01"></div>
+
+    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.</p>
   </aside>
 </div>
 <script type="module">
@@ -346,6 +218,7 @@ function buildGuides(p, ball, add) {
     return [x, y, z];
   };
 
+  // ① Профиль
   {
     const pts = [];
     for (let i = 0; i < 128; i++) {
@@ -384,6 +257,7 @@ function buildGuides(p, ball, add) {
     for (const part of parts) add('5', 'blue', part.pts, part.closed);
   }
 
+  // ③ Боковой срез
   for (const sx of [1, -1]) {
     const x = sx * xPlane;
     const circle = [];
@@ -395,33 +269,33 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ПРЯДЬ
+ * 3. ЧЁЛКА — v6: миндаль (точка в корне и в кончике)
  * ============================================================ */
-function buildStrand(cfg, ball) {
+function buildBangs(p, ball) {
   const { width } = ball;
-  const phi = cfg.rootPhi;
-  const lengthMul = cfg.lengthMul ?? 1;
-  const lift = Math.max(0.01, cfg.lift ?? 0.15);
-  const bulge = cfg.bulge ?? 0;
-  const curl = cfg.curl ?? 0;
 
-  const yTip = (cfg.tipLocal?.[0] ?? -1) * lengthMul;
-  const zTip = 1 + ((cfg.tipLocal?.[1] ?? 0.3) - 1) * lengthMul;
-  const skipClamp = zTip > 1.01;
+  const arc = p.hair_bangs_arc;
+  const vol = p.hair_volume;
+  const spread = p.hair_bangs_spread;
+  const lift = Math.max(0.01, p.hair_lift);
+  const tipMin = Math.max(0, Math.min(0.3, p.hair_tip));
+
+  const z3 = Math.max(-0.6, 1 - p.hair_length);
+  const z2 = 1 - (1 - z3) * 0.45;
 
   const c0 = { y: 0, z: 1 };
   const c1 = { y: 0, z: 1 + lift };
-  const zMid = 1 + (zTip - 1) * 0.5;
-  const rMid = zMid * zMid < 1 ? Math.sqrt(1 - zMid * zMid) : 0;
-  const bulgeOffset = skipClamp ? 0 : bulge * 2.5;
-  const c2 = { y: -(rMid + bulgeOffset), z: zMid };
-  const c3 = { y: yTip, z: zTip };
+  const r2 = Math.sqrt(Math.max(0, 1 - z2 * z2));
+  const c2 = { y: -(r2 + 0.40 + vol * 2.5), z: z2 };
+  const r3 = Math.sqrt(Math.max(0, 1 - z3 * z3));
+  const c3 = { y: -(r3 + 0.12 + vol * 1.0), z: z3 };
 
-  const widthProfile = (t) => Math.sin(Math.PI * t);
-  const arcHalf = (cfg.width ?? 0.4) / 2;
-  const cosP = Math.cos(phi), sinP = Math.sin(phi);
+  const widthProfile = (t) => {
+    const s = Math.sin(Math.PI * t);
+    return (1 - tipMin) * Math.pow(Math.max(0, s), 0.85) + tipMin * t;
+  };
 
-  const NS = 36, NT = 28;
+  const NS = 48, NT = 32;
   const grid = [];
 
   for (let i = 0; i <= NS; i++) {
@@ -429,12 +303,13 @@ function buildStrand(cfg, ball) {
     const row = [];
     for (let j = 0; j <= NT; j++) {
       const t = j / NT;
+
       const u = 1 - t;
       const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
       let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
       let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
 
-      if (!skipClamp && t > 0.01) {
+      if (t > 0.01) {
         const minR = 1.015;
         const rsq = yc*yc + zc*zc;
         if (rsq < minR*minR) {
@@ -443,22 +318,17 @@ function buildStrand(cfg, ball) {
         }
       }
 
-      if (curl) {
-        const wiggle = Math.sin(t * Math.PI * 2) * curl * 0.15;
-        yc -= wiggle;
-      }
-
       const prof = widthProfile(t);
-      const thetaLocal = s * arcHalf * prof;
-      const forward = -yc;
-      const spread = Math.sqrt(yc*yc + (zc - 1)*(zc - 1));
-      const side = spread * Math.sin(thetaLocal);
+      const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
 
-      const hx = cosP * forward - sinP * side;
-      const hy = sinP * forward + cosP * side;
-      const hz = zc;
+      const xu = -yc * Math.sin(theta);
+      const yu =  yc * Math.cos(theta);
+      const zu =  zc;
 
-      row.push([width * hx, ball.sy(hy) * hy, ball.sz(hz) * hz]);
+      const x = width * xu;
+      const y = ball.sy(yu) * yu;
+      const z = ball.sz(zu) * zu;
+      row.push([x, y, z]);
     }
     grid.push(row);
   }
@@ -474,149 +344,73 @@ function buildStrand(cfg, ball) {
     const b = (i + 1) * stride + j;
     const c = (i + 1) * stride + j + 1;
     const d = i * stride + j + 1;
-    idx.push(a, b, d); idx.push(b, c, d);
+    idx.push(a, b, d);
+    idx.push(b, c, d);
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   surface.setIndex(idx);
   surface.computeVertexNormals();
+
   const nAttr = surface.getAttribute('normal');
-  for (let k = 0; k < nAttr.count; k++) {
-    const nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-    if (nx*nx + ny*ny + nz*nz < 1e-8) nAttr.setXYZ(k, 0, 1, 0);
+  const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
+  const tangentBot = new THREE.Vector3(0, -1, 0).normalize();
+  for (let i = 0; i <= NS; i++) {
+    for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
+      const k = i * stride + j;
+      const nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
+      if (nx*nx + ny*ny + nz*nz < 1e-8) {
+        nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
+      }
+    }
   }
   nAttr.needsUpdate = true;
 
   const loop = [];
   const pushPt = (pp) => {
     if (!loop.length) { loop.push(pp); return; }
-    const l = loop[loop.length - 1];
-    if (Math.hypot(pp[0]-l[0], pp[1]-l[1], pp[2]-l[2]) > 1e-5) loop.push(pp);
+    const last = loop[loop.length - 1];
+    if (Math.hypot(pp[0]-last[0], pp[1]-last[1], pp[2]-last[2]) > 1e-5) loop.push(pp);
   };
   for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
   for (let j = NT - 1; j >= 1; j--) pushPt(grid[NS][j]);
   for (let i = NS - 1; i >= 1; i--) pushPt(grid[i][0]);
+
   if (loop.length > 1) {
     const first = loop[0], last = loop[loop.length - 1];
     if (Math.hypot(first[0]-last[0], first[1]-last[1], first[2]-last[2]) < 1e-5) loop.pop();
   }
+
   const outlineBuilder = new GeoBuilder();
-  addTube(outlineBuilder, loop.map(v3), true, 0.014);
-  return { surface, outline: outlineBuilder.geometry() };
+  addTube(outlineBuilder, loop.map(v3), true, 0.016);
+  const outline = outlineBuilder.geometry();
+
+  return { surface, outline };
 }
 
 /* ============================================================
- * 4. ПРИЧЁСКА
+ * 4. СБОРКА
  * ============================================================ */
-function mergeGeos(geos) {
-  if (!geos.length) return new THREE.BufferGeometry();
-  let totalV = 0, totalI = 0;
-  for (const g of geos) {
-    totalV += g.getAttribute('position').count;
-    totalI += g.index ? g.index.count : 0;
-  }
-  const pos = new Float32Array(totalV * 3);
-  const nor = new Float32Array(totalV * 3);
-  const idx = new Uint32Array(totalI);
-  let vOff = 0, iOff = 0, vBase = 0;
-  for (const g of geos) {
-    const pA = g.getAttribute('position').array;
-    const nA = g.getAttribute('normal').array;
-    pos.set(pA, vOff * 3);
-    nor.set(nA, vOff * 3);
-    const iA = g.index ? g.index.array : null;
-    if (iA) {
-      for (let k = 0; k < iA.length; k++) idx[iOff + k] = iA[k] + vBase;
-      iOff += iA.length;
-    }
-    vOff += g.getAttribute('position').count;
-    vBase += g.getAttribute('position').count;
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal',   new THREE.BufferAttribute(nor, 3));
-  out.setIndex(new THREE.BufferAttribute(idx, 1));
-  out.computeBoundingSphere();
-  return out;
-}
-
-function buildHairstyle(strands, ball) {
-  const surfaces = [], outlines = [];
-  for (const cfg of strands) {
-    if (cfg.enabled === false) continue;
-    const { surface, outline } = buildStrand(cfg, ball);
-    surfaces.push(surface);
-    outlines.push(outline);
-  }
-  return { surface: mergeGeos(surfaces), outline: mergeGeos(outlines) };
-}
-
-/* ============================================================
- * 5. ПРЕСЕТЫ
- * ============================================================ */
-const HAIRSTYLES = {
-  single: {
-    name: 'Одна большая прядь',
-    strands: [
-      { id: 'main', rootPhi: -Math.PI/2, tipLocal: [-1.15, 0.30], width: 0.5, lift: 0.15, bulge: 0.12, curl: 0, enabled: true },
-    ],
-  },
-  triple: {
-    name: 'Три пряди',
-    strands: [
-      { id: 'left',  rootPhi: -Math.PI/2 - 0.32, tipLocal: [-1.05, 0.35], width: 0.35, lift: 0.15, bulge: 0.10, curl: 0, enabled: true },
-      { id: 'mid',   rootPhi: -Math.PI/2,        tipLocal: [-1.20, 0.30], width: 0.40, lift: 0.18, bulge: 0.14, curl: 0, enabled: true },
-      { id: 'right', rootPhi: -Math.PI/2 + 0.32, tipLocal: [-1.00, 0.40], width: 0.35, lift: 0.14, bulge: 0.10, curl: 0, enabled: true },
-    ],
-  },
-  asymmetric_split: {
-    name: 'Асимметрия + разбиение',
-    strands: [
-      { id: 'l_main',   rootPhi: -Math.PI/2 - 0.42, tipLocal: [-1.00, 0.32], width: 0.30, lift: 0.14, bulge: 0.10, curl: 0, enabled: true },
-      { id: 'c_main',   rootPhi: -Math.PI/2 - 0.08, tipLocal: [-1.22, 0.26], width: 0.35, lift: 0.17, bulge: 0.15, curl: 0, enabled: true },
-      { id: 'c_split1', rootPhi: -Math.PI/2 + 0.02, tipLocal: [-1.32, 0.22], width: 0.15, lift: 0.15, bulge: 0.13, curl: 0, enabled: true },
-      { id: 'c_split2', rootPhi: -Math.PI/2 + 0.08, tipLocal: [-1.08, 0.42], width: 0.13, lift: 0.12, bulge: 0.10, curl: 0, enabled: true },
-      { id: 'r_main',   rootPhi: -Math.PI/2 + 0.45, tipLocal: [-0.95, 0.38], width: 0.28, lift: 0.13, bulge: 0.09, curl: 0, enabled: true },
-      { id: 'ahoge',    rootPhi: -Math.PI/2 + 0.02, tipLocal: [0.00, 1.50], width: 1.0, lift: 0.22, bulge: 0, curl: 0, enabled: true },
-    ],
-  },
-  long_bangs: {
-    name: 'Длинная чёлка',
-    strands: [
-      { id: 'l', rootPhi: -Math.PI/2 - 0.50, tipLocal: [-1.10, -0.05], width: 0.40, lift: 0.12, bulge: 0.08, curl: 0, enabled: true },
-      { id: 'c', rootPhi: -Math.PI/2,        tipLocal: [-1.22, 0.10],  width: 0.45, lift: 0.15, bulge: 0.12, curl: 0, enabled: true },
-      { id: 'r', rootPhi: -Math.PI/2 + 0.50, tipLocal: [-1.10, -0.05], width: 0.40, lift: 0.12, bulge: 0.08, curl: 0, enabled: true },
-    ],
-  },
-};
-
-function deepCopyStrands(strands) {
-  return strands.map(s => ({ ...s, tipLocal: [...s.tipLocal] }));
-}
-
-/* ============================================================
- * 6. СБОРКА
- * ============================================================ */
-function buildAll(p, strands, line) {
+function buildAll(p, line) {
   const ball = makeBall(p);
   const red = new GeoBuilder(), blue = new GeoBuilder();
   const add = (id, color, pts, closed) => {
     addTube(color === 'red' ? red : blue, pts.map(v3), closed, line);
   };
   buildGuides(p, ball, add);
-  const hair = buildHairstyle(strands, ball);
+  const bangs = buildBangs(p, ball);
   return {
     sphere: sphereGeometry(p),
     red: red.geometry(),
     blue: blue.geometry(),
-    bangs: hair.surface,
-    bangsOutline: hair.outline,
+    bangs: bangs.surface,
+    bangsOutline: bangs.outline,
   };
 }
 
 /* ============================================================
- * 7. СЦЕНА
+ * 5. СЦЕНА (камера неподвижна)
  * ============================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
@@ -625,7 +419,7 @@ document.getElementById('gl').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-camera.position.set(0, 0, 6);
+camera.position.set(0, 0, 6); // направление не меняется, зум — только camera.zoom
 scene.add(new THREE.AmbientLight(0xffffff, 1.4));
 const key = new THREE.DirectionalLight(0xffffff, 1.2);
 key.position.set(-2.5, 3, 4);
@@ -636,6 +430,7 @@ gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
 gradient.needsUpdate = true;
 
 const head = new THREE.Group();
+head.position.set(0, 0.18, 0);
 scene.add(head);
 
 const sphereMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
@@ -645,132 +440,116 @@ const redMesh  = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: 
 const blueMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.blue }));
 
 const bangsMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
-  color: COLORS.hair, gradientMap: gradient,
+  color: COLORS.hair,
+  gradientMap: gradient,
   side: THREE.DoubleSide,
-  transparent: true, opacity: 0.65,
+  transparent: true,
+  opacity: 0.65,
   depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 }));
 bangsMesh.renderOrder = 1;
 
 const bangsOutlineMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({
-  color: COLORS.hairOutline, transparent: true, opacity: 1.0, depthWrite: false,
+  color: COLORS.hairOutline,
+  transparent: true,
+  opacity: 1.0,
+  depthWrite: false,
 }));
 bangsOutlineMesh.renderOrder = 2;
 
 head.add(sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh);
 
-function resize() {
-  const host = document.getElementById('gl');
-  const w = host.clientWidth, h = host.clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(3.6 / 2 / 6));
-  camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(document.getElementById('gl'));
-resize();
+// Маркеры-ландмарки для режима подгонки (видны только в нём)
+const markerGeo = new THREE.SphereGeometry(0.035, 16, 12);
+const markers = [0xff5c93, 0xff5c93, 0x3b7cff].map((c) => {
+  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
+    color: c, transparent: true, depthTest: false,
+  }));
+  m.renderOrder = 4;
+  m.visible = false;
+  head.add(m);
+  return m;
+});
 
 /* ============================================================
- * 8. СОСТОЯНИЕ + UI
+ * 6. ВИД, ИСТОРИЯ, РЕНДЕР ПО ТРЕБОВАНИЮ
+ * ============================================================ */
+const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, ZMIN = 0.3, ZMAX = 6;
+const DEG = Math.PI / 180;
+let visibleH = NEED_H;
+const clampZoom = (z) => Math.min(ZMAX, Math.max(ZMIN, z));
+
+let pending = false;
+function requestRender() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; renderer.render(scene, camera); });
+}
+
+function getView() {
+  const q = head.quaternion;
+  return { q: [q.x, q.y, q.z, q.w], pos: [head.position.x, head.position.y], zoom: camera.zoom };
+}
+function setView(v) {
+  if (!v || !Array.isArray(v.q) || v.q.length !== 4 || !v.q.every(Number.isFinite)) return false;
+  if (!Array.isArray(v.pos) || v.pos.length !== 2 || !v.pos.every(Number.isFinite)) return false;
+  if (!Number.isFinite(v.zoom)) return false;
+  head.quaternion.set(v.q[0], v.q[1], v.q[2], v.q[3]).normalize();
+  head.position.set(v.pos[0], v.pos[1], 0);
+  camera.zoom = clampZoom(v.zoom);
+  camera.updateProjectionMatrix();
+  requestRender();
+  return true;
+}
+
+const undoStack = [];
+function pushHistory() {
+  undoStack.push(getView());
+  if (undoStack.length > 100) undoStack.shift();
+}
+function undo() {
+  const v = undoStack.pop();
+  if (v) setView(v);
+}
+
+const glHost = document.getElementById('gl');
+function resize() {
+  const w = glHost.clientWidth, h = glHost.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  const aspect = w / h;
+  visibleH = Math.max(NEED_H, NEED_W / aspect);
+  camera.aspect = aspect;
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(visibleH / 2 / DIST));
+  camera.updateProjectionMatrix();
+  requestRender();
+}
+new ResizeObserver(resize).observe(glHost);
+
+/* ============================================================
+ * 7. СОСТОЯНИЕ
  * ============================================================ */
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1,
   eye: 0, forehead: 1,
-  hairstyle: 'triple',
-  strands: deepCopyStrands(HAIRSTYLES.triple.strands),
+  hair_length: 0.7, hair_volume: 0.1,
+  hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
+  hair_lift: 0.15,
+  hair_tip: 0,
 };
 
 function rebuild() {
-  const built = buildAll(state, state.strands, 0.012);
+  const built = buildAll(state, 0.012);
   for (const m of [sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh]) m.geometry?.dispose();
   sphereMesh.geometry = built.sphere;
   redMesh.geometry    = built.red;
   blueMesh.geometry   = built.blue;
   bangsMesh.geometry  = built.bangs;
   bangsOutlineMesh.geometry = built.bangsOutline;
+  updateMarkers();
+  requestRender();
 }
-
-const presetSelect = document.getElementById('hair-preset');
-for (const [key, preset] of Object.entries(HAIRSTYLES)) {
-  const opt = document.createElement('option');
-  opt.value = key;
-  opt.textContent = preset.name;
-  presetSelect.appendChild(opt);
-}
-presetSelect.value = state.hairstyle;
-presetSelect.addEventListener('change', (e) => {
-  state.hairstyle = e.target.value;
-  state.strands = deepCopyStrands(HAIRSTYLES[state.hairstyle].strands);
-  renderStrandUI();
-  rebuild();
-});
-
-const cardsHost = document.getElementById('strand-cards');
-
-function renderStrandUI() {
-  cardsHost.innerHTML = '';
-  state.strands.forEach((str, i) => {
-    const card = document.createElement('div');
-    card.className = 'strand-card';
-    card.innerHTML = `
-      <div class="strand-header">
-        <label><input type="checkbox" data-idx="${i}" data-field="enabled" ${str.enabled !== false ? 'checked' : ''}> ${str.id}</label>
-      </div>
-      <div class="strand-mini">
-        <div class="row">
-          <label>Длина</label>
-          <input type="range" min="0.4" max="1.8" step="0.01" data-idx="${i}" data-field="lengthMul" value="${str.lengthMul ?? 1}">
-          <output>${(str.lengthMul ?? 1).toFixed(2)}</output>
-        </div>
-        <div class="row">
-          <label>Ширина</label>
-          <input type="range" min="0.1" max="2.5" step="0.01" data-idx="${i}" data-field="width" value="${str.width}">
-          <output>${str.width.toFixed(2)}</output>
-        </div>
-        <div class="row">
-          <label>Выпуклость</label>
-          <input type="range" min="0" max="0.35" step="0.01" data-idx="${i}" data-field="bulge" value="${str.bulge ?? 0}">
-          <output>${(str.bulge ?? 0).toFixed(2)}</output>
-        </div>
-        <div class="row">
-          <label>Кудрявость</label>
-          <input type="range" min="0" max="0.6" step="0.01" data-idx="${i}" data-field="curl" value="${str.curl ?? 0}">
-          <output>${(str.curl ?? 0).toFixed(2)}</output>
-        </div>
-      </div>
-    `;
-    cardsHost.appendChild(card);
-  });
-}
-
-cardsHost.addEventListener('input', (e) => {
-  const idx = e.target.dataset.idx;
-  if (idx === undefined) return;
-  const i = Number(idx);
-  const field = e.target.dataset.field;
-  if (field === 'enabled') {
-    state.strands[i].enabled = e.target.checked;
-  } else {
-    state.strands[i][field] = Number(e.target.value);
-    const out = e.target.parentElement.querySelector('output');
-    if (out) out.textContent = Number(e.target.value).toFixed(2);
-  }
-  rebuild();
-});
-
-document.getElementById('add-strand').addEventListener('click', () => {
-  state.strands.push({
-    id: `new_${state.strands.length}`,
-    rootPhi: -Math.PI / 2,
-    tipLocal: [-1.0, 0.35],
-    width: 0.4, lift: 0.15, bulge: 0.1, curl: 0,
-    enabled: true, lengthMul: 1,
-  });
-  renderStrandUI();
-  rebuild();
-});
 
 function bindSlider(id, key, fmt) {
   const input = document.getElementById(id);
@@ -785,100 +564,402 @@ function bindSlider(id, key, fmt) {
 }
 bindSlider('forehead', 'forehead', (v) => v.toFixed(2));
 bindSlider('eye', 'eye', (v) => v.toFixed(2));
-
-renderStrandUI();
-rebuild();
-
-/* ============================================================
- * 9. СКРОЛЛБАР ПАНЕЛИ (как в оригинале)
- * ============================================================ */
-function setupScrollbar(scroller, bar) {
-  const thumb = bar.firstElementChild;
-  let drag = null;
-  const metrics = () => {
-    const trackH = bar.clientHeight, max = scroller.scrollHeight - scroller.clientHeight;
-    const thumbH = Math.min(trackH, Math.max(44, (trackH * scroller.clientHeight) / scroller.scrollHeight));
-    return { max, thumbH, room: Math.max(1, trackH - thumbH) };
-  };
-  const update = () => {
-    bar.hidden = scroller.clientHeight === 0 || scroller.scrollHeight - scroller.clientHeight <= 1;
-    if (bar.hidden) return;
-    const m = metrics();
-    thumb.style.height = `${m.thumbH}px`;
-    thumb.style.transform = `translateY(${(scroller.scrollTop / m.max) * m.room}px)`;
-  };
-  bar.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); const m = metrics();
-    if (e.target !== thumb) {
-      const y = e.clientY - bar.getBoundingClientRect().top - m.thumbH / 2;
-      scroller.scrollTop = (y / m.room) * m.max;
-    }
-    drag = { y: e.clientY, top: scroller.scrollTop };
-    try { bar.setPointerCapture(e.pointerId); } catch {}
-    bar.classList.add('dragging');
-  });
-  bar.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const m = metrics();
-    scroller.scrollTop = drag.top + ((e.clientY - drag.y) * m.max) / m.room;
-  });
-  const end = () => { drag = null; bar.classList.remove('dragging'); };
-  bar.addEventListener('pointerup', end);
-  bar.addEventListener('pointercancel', end);
-  scroller.addEventListener('scroll', update, { passive: true });
-  const ro = new ResizeObserver(update);
-  ro.observe(scroller);
-  for (const c of scroller.children) ro.observe(c);
-  update();
-}
-setupScrollbar(document.getElementById('panel-body'), document.getElementById('panel-scrollbar'));
+bindSlider('hair_length', 'hair_length', (v) => v.toFixed(2));
+bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
+bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
+bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
+bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
+bindSlider('hair_tip', 'hair_tip', (v) => v.toFixed(2));
 
 /* ============================================================
- * 10. МОБИЛЬНАЯ ШТОРКА (как в оригинале)
- * ============================================================ */
-document.getElementById('sheet-handle').addEventListener('click', () => {
-  const open = document.getElementById('panel').classList.toggle('open');
-  document.getElementById('sheet-handle').setAttribute('aria-expanded', String(open));
-});
-
-/* ============================================================
- * 11. ВРАЩЕНИЕ — trackball
+ * 8. ЖЕСТЫ — виртуальный трекбол на Pointer Events
  * ============================================================ */
 const el = renderer.domElement;
-let dragging = false, last = null;
+const pointers = new Map();       // pointerId → локальные координаты
+let gesture = null;               // { mode: 'rotate'|'pan'|'pinch', lastX, lastY, moved }
+let pinch = null;                 // { dist, cx, cy }
+let lastWheelT = 0;
 
+function localXY(e) {
+  const r = el.getBoundingClientRect();
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+
+// Центр трекбола — проекция позиции группы на экран (группа на z=0, глубина = DIST)
 function ballVector(x, y) {
   const w = el.clientWidth, h = el.clientHeight;
-  const cx = w / 2, cy = h / 2;
+  const s = h * camera.zoom / visibleH;
+  const cx = w / 2 + head.position.x * s;
+  const cy = h / 2 - head.position.y * s;
   const r = 0.45 * Math.min(w, h);
-  let vx = (x - cx) / r, vy = -(y - cy) / r;
+  const vx = (x - cx) / r, vy = -(y - cy) / r;
   const d2 = vx * vx + vy * vy;
   if (d2 > 1) { const d = Math.sqrt(d2); return new THREE.Vector3(vx / d, vy / d, 0); }
   return new THREE.Vector3(vx, vy, Math.sqrt(1 - d2));
 }
 
+function panBy(dx, dy) {
+  const k = visibleH / camera.zoom / el.clientHeight;
+  head.position.x += dx * k;
+  head.position.y -= dy * k;
+  requestRender();
+}
+
+// mx, my — курсор относительно центра вьюпорта, в пикселях
+function zoomAt(mx, my, factor) {
+  const next = clampZoom(camera.zoom * factor);
+  const f = next / camera.zoom;
+  if (f === 1) return;
+  camera.zoom = next;
+  camera.updateProjectionMatrix();
+  panBy(mx * (1 - f), my * (1 - f)); // точка под курсором остаётся на месте
+}
+
+function markMoved() {
+  if (gesture && !gesture.moved) { pushHistory(); gesture.moved = true; }
+}
+
+el.addEventListener('contextmenu', (e) => e.preventDefault());
+
 el.addEventListener('pointerdown', (e) => {
-  dragging = true; last = { x: e.clientX, y: e.clientY };
+  e.preventDefault();
+  const { x, y } = localXY(e);
+  if (fitMode) { if (e.button === 0) fitClick(x, y); return; }
+  pointers.set(e.pointerId, { x, y });
   try { el.setPointerCapture(e.pointerId); } catch {}
-});
-el.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  const a = ballVector(last.x, last.y);
-  const b = ballVector(e.clientX, e.clientY);
-  const q = new THREE.Quaternion().setFromUnitVectors(a, b);
-  if ([q.x, q.y, q.z, q.w].every(Number.isFinite)) {
-    head.quaternion.premultiply(q).normalize();
+  if (pointers.size === 1) {
+    const pan = e.button === 1 || e.button === 2 || e.shiftKey;
+    gesture = { mode: pan ? 'pan' : 'rotate', lastX: x, lastY: y, moved: false };
+    pinch = null;
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    if (gesture) gesture.mode = 'pinch';
   }
-  last = { x: e.clientX, y: e.clientY };
 });
-el.addEventListener('pointerup', () => { dragging = false; });
-el.addEventListener('pointercancel', () => { dragging = false; });
+
+el.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return; // неизвестный id — игнорируем
+  const { x, y } = localXY(e);
+  pointers.set(e.pointerId, { x, y });
+
+  if (pointers.size >= 2 && pinch) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const dx = cx - pinch.cx, dy = cy - pinch.cy;
+    const ratio = (dist > 1e-6 && pinch.dist > 1e-6) ? dist / pinch.dist : 1;
+    if (dx || dy || ratio !== 1) {
+      markMoved();
+      if (dx || dy) panBy(dx, dy);
+      if (ratio !== 1) zoomAt(cx - el.clientWidth / 2, cy - el.clientHeight / 2, ratio);
+      requestRender();
+    }
+    pinch = { dist, cx, cy };
+    return;
+  }
+
+  if (!gesture) return;
+  const dx = x - gesture.lastX, dy = y - gesture.lastY;
+  if (!dx && !dy) return; // клик без движения — не вращаем и не пишем историю
+  markMoved();
+  if (gesture.mode === 'pan') {
+    panBy(dx, dy);
+  } else {
+    const a = ballVector(gesture.lastX, gesture.lastY);
+    const b = ballVector(x, y);
+    const q = new THREE.Quaternion().setFromUnitVectors(a, b);
+    if ([q.x, q.y, q.z, q.w].every(Number.isFinite)) {
+      head.quaternion.premultiply(q).normalize(); // вращение в экранных осях
+    }
+    requestRender();
+  }
+  gesture.lastX = x; gesture.lastY = y;
+});
+
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  try { el.releasePointerCapture(e.pointerId); } catch {}
+  if (pointers.size === 1) {
+    const [p] = [...pointers.values()]; // остался один палец → rotate с его точки
+    gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false };
+    pinch = null;
+  } else if (pointers.size >= 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  } else {
+    gesture = null; pinch = null;
+  }
+}
+el.addEventListener('pointerup', endPointer);
+el.addEventListener('pointercancel', endPointer);
+
+el.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const now = performance.now();
+  if (now - lastWheelT > 500) pushHistory(); // новый «жест» колеса
+  lastWheelT = now;
+  let dy = e.deltaY;
+  if (e.deltaMode === 1) dy *= 16;
+  else if (e.deltaMode === 2) dy *= el.clientHeight;
+  const { x, y } = localXY(e);
+  zoomAt(x - el.clientWidth / 2, y - el.clientHeight / 2, Math.exp(-dy * 0.0015));
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
+  else if (e.key === 'Escape' && fitMode) setFitMode(false);
+});
 
 /* ============================================================
- * 12. РЕНДЕР
+ * 9. ПРЕСЕТЫ РАКУРСОВ
  * ============================================================ */
-function tick() { renderer.render(scene, camera); requestAnimationFrame(tick); }
-tick();
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+function setYaw(deg) {
+  pushHistory();
+  head.quaternion.setFromAxisAngle(AXIS_Y, deg * DEG);
+  requestRender();
+}
+function toggleYaw(d1, d2) {
+  const q1 = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, d1 * DEG);
+  setYaw(head.quaternion.angleTo(q1) < 2 * DEG ? d2 : d1);
+}
+document.getElementById('view-front').addEventListener('click', () => setYaw(0));
+document.getElementById('view-profile').addEventListener('click', () => toggleYaw(90, -90));
+document.getElementById('view-34').addEventListener('click', () => toggleYaw(45, -45));
+document.getElementById('view-reset').addEventListener('click', () => {
+  pushHistory();
+  head.quaternion.identity();
+  head.position.set(0, 0.18, 0);
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+  requestRender();
+});
+
+/* ============================================================
+ * 10. ПОДГОНКА ПО 3 ТОЧКАМ (Левенберг–Марквардт)
+ * ============================================================ */
+let fitMode = false, fitClicks = [], fitDots = [], fitSolutions = [], fitIndex = 0;
+const fitBtn = document.getElementById('fit-toggle');
+const fitNextBtn = document.getElementById('fit-next');
+const fitStatus = document.getElementById('fit-status');
+const stageEl = document.querySelector('.stage');
+const DEFAULT_HINT = 'ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.';
+
+// Ландмарки в локальных координатах группы: уголки глаз + кончик подбородка
+function fitLandmarks() {
+  const ball = makeBall(state);
+  const zEye = state.eye * ball.r0;
+  const zu = zEye / ball.sz(zEye);
+  const rho = Math.sqrt(Math.max(0, 1 - zu * zu));
+  const half = ball.width * rho;
+  const A = 0.55;
+  const eye = (t) => v3(ball.stretch(half * Math.cos(t), rho * Math.sin(t), zu));
+  return [eye(-Math.PI / 2 - A), eye(-Math.PI / 2 + A), v3(ball.stretch(0, 0, -1))];
+}
+function updateMarkers() {
+  const L = fitLandmarks();
+  markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; });
+}
+
+function clearFitDots() { fitDots.forEach((d) => d.remove()); fitDots = []; }
+
+function setFitMode(on) {
+  fitMode = on;
+  fitBtn.classList.toggle('active', on);
+  el.classList.toggle('fit-cursor', on);
+  clearFitDots(); fitClicks = [];
+  if (on) fitNextBtn.disabled = true;
+  markers.forEach((m) => (m.visible = on));
+  fitStatus.textContent = on
+    ? 'Кликните два уголка глаз (порядок любой), затем кончик подбородка — ориентиры подсвечены маркерами. Esc — отмена.'
+    : DEFAULT_HINT;
+  requestRender();
+}
+
+function fitClick(x, y) {
+  fitClicks.push({ x, y });
+  const d = document.createElement('div');
+  d.className = 'fit-dot';
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  stageEl.appendChild(d); fitDots.push(d);
+  if (fitClicks.length < 3) return;
+  const targets = fitClicks.slice();
+  clearFitDots(); fitClicks = [];
+  const sols = solvePose(targets);
+  if (!sols.length) {
+    fitStatus.textContent = 'Не удалось подобрать ракурс. Попробуйте кликнуть точнее по маркерам.';
+    return;
+  }
+  fitSolutions = sols; fitIndex = 0;
+  setFitMode(false);
+  pushHistory();
+  setView(sols[0]);
+  fitNextBtn.disabled = sols.length < 2;
+  fitStatus.textContent = `Ракурс подобран (вариантов: ${sols.length}).` +
+    (sols.length > 1 ? ' «Другой ракурс» — переключить.' : '');
+}
+
+fitBtn.addEventListener('click', () => setFitMode(!fitMode));
+fitNextBtn.addEventListener('click', () => {
+  if (fitSolutions.length < 2) return;
+  fitIndex = (fitIndex + 1) % fitSolutions.length;
+  pushHistory();
+  setView(fitSolutions[fitIndex]);
+});
+
+// 6 параметров: вектор поворота (3), px, py, log(zoom). LM с численным якобианом.
+function solvePose(targets) {
+  const L = fitLandmarks();
+  const w = el.clientWidth, h = el.clientHeight, cx0 = w / 2, cy0 = h / 2, vh = visibleH;
+  const LZMIN = Math.log(ZMIN), LZMAX = Math.log(ZMAX);
+  const q = new THREE.Quaternion(), ax = new THREE.Vector3(), v = new THREE.Vector3();
+  const proj = new Float64Array(6);
+  const r = new Float64Array(6), r2 = new Float64Array(6);
+  const rp = new Float64Array(6), rm = new Float64Array(6);
+
+  const rotvecToQ = (p, out) => {
+    const a = Math.hypot(p[0], p[1], p[2]);
+    if (a < 1e-12) out.identity();
+    else out.setFromAxisAngle(ax.set(p[0] / a, p[1] / a, p[2] / a), a);
+  };
+
+  function project(p) {
+    rotvecToQ(p, q);
+    const zoom = clampZoom(Math.exp(p[5]));
+    const K = h * zoom * DIST / vh;
+    for (let i = 0; i < 3; i++) {
+      v.copy(L[i]).applyQuaternion(q);
+      const d = Math.max(0.25, DIST - v.z);
+      proj[2 * i]     = cx0 + (v.x + p[3]) * K / d;
+      proj[2 * i + 1] = cy0 - (v.y + p[4]) * K / d;
+    }
+  }
+  function resid(p, perm, out) {
+    project(p);
+    for (let i = 0; i < 3; i++) {
+      const t = targets[perm[i]];
+      out[2 * i]     = (proj[2 * i] - t.x) / h;
+      out[2 * i + 1] = (proj[2 * i + 1] - t.y) / h;
+    }
+  }
+  function cost(p, perm) {
+    resid(p, perm, r2);
+    let c = 0; for (const x of r2) c += x * x;
+    return c;
+  }
+  function solve6(A, b) { // Гаусс с выбором ведущего элемента
+    const M = A.map((row, i) => [...row, b[i]]);
+    for (let c = 0; c < 6; c++) {
+      let piv = c;
+      for (let i = c + 1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
+      if (Math.abs(M[piv][c]) < 1e-14) return null;
+      [M[c], M[piv]] = [M[piv], M[c]];
+      for (let i = c + 1; i < 6; i++) {
+        const f = M[i][c] / M[c][c];
+        for (let j = c; j < 7; j++) M[i][j] -= f * M[c][j];
+      }
+    }
+    const x = new Array(6).fill(0);
+    for (let i = 5; i >= 0; i--) {
+      let s = M[i][6];
+      for (let j = i + 1; j < 6; j++) s -= M[i][j] * x[j];
+      x[i] = s / M[i][i];
+    }
+    return x;
+  }
+
+  // Начальное приближение: зум из расстояния между глазами, сдвиг — к центроиду кликов
+  const tcx = (targets[0].x + targets[1].x + targets[2].x) / 3;
+  const tcy = (targets[0].y + targets[1].y + targets[2].y) / 3;
+  const eyeDistT = Math.hypot(targets[0].x - targets[1].x, targets[0].y - targets[1].y);
+  const eyeDistL = L[0].distanceTo(L[1]);
+  const z0 = clampZoom(eyeDistT / Math.max(1e-6, eyeDistL * h / vh));
+  const px0 = (tcx - cx0) * vh / (h * z0);
+  const py0 = -(tcy - cy0) * vh / (h * z0);
+
+  const sols = [];
+  const perms = [[0, 1, 2], [1, 0, 2]]; // оба варианта сопоставления глаз
+  const yaws = [-60, -30, 0, 30, 60], pitches = [-25, 0, 25];
+  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+  const qy = new THREE.Quaternion(), qp = new THREE.Quaternion(), q0 = new THREE.Quaternion();
+
+  for (const perm of perms) for (const yaw of yaws) for (const pitch of pitches) {
+    qy.setFromAxisAngle(Y, yaw * DEG);
+    qp.setFromAxisAngle(X, pitch * DEG);
+    q0.copy(qy).multiply(qp);
+    const ang = 2 * Math.acos(Math.min(1, Math.max(-1, q0.w)));
+    const s = Math.sqrt(Math.max(0, 1 - q0.w * q0.w));
+    const rv = s < 1e-8 ? [0, 0, 0] : [q0.x / s * ang, q0.y / s * ang, q0.z / s * ang];
+    let p = [rv[0], rv[1], rv[2], px0, py0, Math.log(z0)];
+    let lam = 1e-3, c = cost(p, perm);
+
+    for (let it = 0; it < 60; it++) {
+      if (c < 1e-16) break;
+      resid(p, perm, r);
+      const J = [...Array(6)].map(() => new Float64Array(6));
+      const eps = 1e-4;
+      for (let j = 0; j < 6; j++) {
+        const old = p[j];
+        p[j] = old + eps; resid(p, perm, rp);
+        p[j] = old - eps; resid(p, perm, rm);
+        p[j] = old;
+        for (let i = 0; i < 6; i++) J[i][j] = (rp[i] - rm[i]) / (2 * eps);
+      }
+      const A = [...Array(6)].map(() => new Array(6).fill(0));
+      const g = new Array(6).fill(0);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * J[k][j];
+        A[i][j] = s;
+      }
+      for (let i = 0; i < 6; i++) {
+        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * r[k];
+        g[i] = -s;
+      }
+      let accepted = false;
+      for (let t = 0; t < 10; t++) {
+        const Ad = A.map((row, i) => row.map((val, j) => val + (i === j ? lam * (A[i][i] + 1e-9) : 0)));
+        const d = solve6(Ad, g);
+        if (!d) { lam *= 10; continue; }
+        const pn = p.slice();
+        for (let i = 0; i < 6; i++) pn[i] += d[i];
+        pn[5] = Math.min(LZMAX, Math.max(LZMIN, pn[5]));
+        pn[3] = Math.min(4, Math.max(-4, pn[3]));
+        pn[4] = Math.min(4, Math.max(-4, pn[4]));
+        const cn = cost(pn, perm);
+        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam / 3); accepted = true; break; }
+        lam *= 10;
+      }
+      if (!accepted) break;
+    }
+
+    const rms = Math.sqrt(c / 3) * h; // ошибка репроекции в пикселях
+    if (rms > Math.max(2.5, h * 0.004)) continue;
+    rotvecToQ(p, q);
+    v.set(0, 0, 1).applyQuaternion(q); // направление «лица» после поворота
+    if (v.z < -0.05) continue;         // отсеиваем «лицом от камеры»
+    const zoom = clampZoom(Math.exp(p[5]));
+    const cand = { view: { q: [q.x, q.y, q.z, q.w], pos: [p[3], p[4]], zoom }, cost: c, quat: q.clone() };
+    let dup = false;
+    for (const s of sols) {
+      if (s.quat.angleTo(cand.quat) < 8 * DEG && Math.abs(Math.log(s.view.zoom / zoom)) < 0.2) {
+        if (cand.cost < s.cost) { s.view = cand.view; s.cost = cand.cost; s.quat = cand.quat; }
+        dup = true; break;
+      }
+    }
+    if (!dup) sols.push(cand);
+  }
+  sols.sort((a, b) => a.cost - b.cost);
+  return sols.slice(0, 6).map((s) => s.view);
+}
+
+/* ============================================================
+ * 11. СТАРТ
+ * ============================================================ */
+resize();
+rebuild();
+requestRender();
 </script>
 </body>
 </html>
