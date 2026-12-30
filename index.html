@@ -3,100 +3,303 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.1</title>
+<meta name="color-scheme" content="light">
+<title>HANAE · редактор причёсок — составные кривые Безье</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 system-ui, sans-serif; overflow: hidden; }
+  :root{
+    --bg:#fff6fa; --surface:#ffffff; --ink:#37243d; --ink2:#8a7392;
+    --accent:#ff4f93; --accent-ink:#d63377; --accent2:#8b5cf6;
+    --blue:#3d7bff; --amber:#ffb454; --mint:#22c98d; --red:#f03e6e;
+    --line:#f0d9e7; --glass:rgba(28,16,36,.66); --glass-line:rgba(255,255,255,.16);
+    --stage1:#241729; --stage2:#3b2144;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font:500 14px/1.55 "Manrope",system-ui,sans-serif;overflow:hidden}
 
-  /* FIX: minmax(0,1fr) + фолбэк 100vh — сцена никогда не схлопывается */
-  .app { display: grid; grid-template-columns: minmax(0,1fr) 320px; height: 100vh; height: 100dvh; }
-  .app.panel-hidden { grid-template-columns: minmax(0,1fr) 0; }
-  .app.panel-hidden .panel { display: none; }
-
-  @media (max-width: 720px) {
-    .app { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
-    .app.panel-hidden { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 0; }
-    /* FIX: панель ограничена по высоте и скроллится — голова всегда видна */
-    .panel { max-height: 42vh; max-height: 42dvh; border-top: 1px solid #f0dde8; }
+  .app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
+  .app.panel-hidden{grid-template-columns:minmax(0,1fr) 0}
+  .app.panel-hidden .panel{display:none}
+  @media (max-width:720px){
+    .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+    .app.panel-hidden{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0}
+    .panel{max-height:44vh;max-height:44dvh;border-top:1px solid var(--line)}
+    .brand .sub{display:none}
+    .legend{font-size:10px;max-width:62%}
   }
 
-  .stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
-  .gl { position: absolute; inset: 0; }
-  .gl canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
-  .gl canvas:active { cursor: grabbing; }
-  .gl canvas.fit-cursor, .gl canvas.fit-cursor:active { cursor: crosshair; }
-  .panel { background: var(--bg); padding: 16px 20px; overflow-y: auto; min-height: 0; }
-  h2 { margin: 0 0 12px; font-size: 16px; }
-  h3 { margin: 16px 0 8px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
-  .slider { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; margin-bottom: 10px; font-size: 13px; }
-  .slider label { font-weight: 700; }
-  .slider output { color: var(--accent); font-variant-numeric: tabular-nums; font-size: 12px; }
-  .slider input { grid-column: 1/-1; width: 100%; accent-color: var(--accent); }
-  .hint { font-size: 12px; color: var(--ink-2); margin: 12px 0 0; line-height: 1.5; }
-  .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-  .btn { font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border-radius: 8px;
-         border: 1px solid #e8d3de; background: #fff; color: var(--ink); cursor: pointer; }
-  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-  .btn:disabled { opacity: .45; cursor: default; }
-  .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .panel-toggle { position: absolute; top: 10px; right: 10px; z-index: 10; opacity: .92; }
-  .fit-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%;
-             background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
-             transform: translate(-50%,-50%); pointer-events: none; z-index: 5; }
+  /* ---------- СЦЕНА ---------- */
+  .stage{position:relative;overflow:hidden;min-width:0;min-height:0;
+    background:
+      radial-gradient(1100px 750px at 28% 18%, #4b2557 0%, transparent 60%),
+      radial-gradient(900px 700px at 82% 88%, #232a55 0%, transparent 62%),
+      linear-gradient(160deg, var(--stage2), var(--stage1) 70%);}
+  .aurora{position:absolute;border-radius:50%;filter:blur(70px);opacity:.34;pointer-events:none;z-index:0}
+  .aurora.a1{width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;
+    background:radial-gradient(circle,#ff4f93 0%,#8b5cf6 55%,transparent 75%);
+    animation:drift1 24s ease-in-out infinite alternate}
+  .aurora.a2{width:40vmax;height:40vmax;right:-10vmax;bottom:-12vmax;
+    background:radial-gradient(circle,#3d7bff 0%,#ff4f93 60%,transparent 78%);
+    animation:drift2 30s ease-in-out infinite alternate}
+  @keyframes drift1{to{transform:translate(9vmax,6vmax) scale(1.12)}}
+  @keyframes drift2{to{transform:translate(-8vmax,-5vmax) scale(1.08)}}
+  .grain{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.055;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .gl{position:absolute;inset:0;z-index:1}
+  .gl canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+  .gl canvas:active{cursor:grabbing}
+  .gl canvas.fit-cursor,.gl canvas.fit-cursor:active{cursor:crosshair}
+
+  .brand{position:absolute;top:14px;left:16px;z-index:10;pointer-events:none;
+    background:var(--glass);border:1px solid var(--glass-line);border-radius:14px;
+    padding:10px 14px;color:#fff;backdrop-filter:blur(10px);animation:fadein .7s ease backwards}
+  .brand .row{display:flex;align-items:center;gap:9px}
+  .brand .mark{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:9px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:14px}
+  .brand h1{margin:0;font:700 15px/1 "Unbounded",sans-serif;letter-spacing:.04em}
+  .brand .sub{font-size:10.5px;color:#d9c6e6;margin-top:3px}
+  .brand .stats{font:600 10.5px/1 ui-monospace,Menlo,Consolas,monospace;color:#ffb9d6;margin-top:7px;
+    border-top:1px dashed rgba(255,255,255,.18);padding-top:6px}
+  .legend{position:absolute;left:16px;bottom:14px;z-index:10;pointer-events:none;max-width:70%;
+    background:var(--glass);border:1px solid var(--glass-line);border-radius:11px;
+    padding:7px 11px;color:#e9dcf2;font-size:11.5px;backdrop-filter:blur(10px);animation:fadein .9s ease backwards}
+  @keyframes fadein{from{opacity:0;transform:translateY(-6px)}}
+
+  .fit-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:var(--accent);
+    border:2px solid #fff;transform:translate(-50%,-50%);pointer-events:none;z-index:5;
+    box-shadow:0 0 0 1px rgba(0,0,0,.35);animation:dotpulse 1.2s ease infinite}
+  @keyframes dotpulse{50%{box-shadow:0 0 0 5px rgba(255,79,147,.28)}}
+
+  .toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,14px);z-index:20;
+    background:var(--glass);color:#fff;border:1px solid var(--glass-line);border-left:4px solid var(--mint);
+    border-radius:11px;padding:9px 14px;font-size:12.5px;font-weight:600;backdrop-filter:blur(10px);
+    opacity:0;pointer-events:none;transition:.28s ease;max-width:min(88%,440px)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast[data-kind="info"]{border-left-color:var(--blue)}
+  .toast[data-kind="warn"]{border-left-color:var(--amber)}
+  .toast[data-kind="err"]{border-left-color:var(--red)}
+
+  .boot-error{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:rgba(20,10,26,.8)}
+  .boot-error .card{background:var(--surface);border-radius:16px;padding:22px 26px;max-width:320px;text-align:center}
+  .boot-error h2{margin:0 0 8px;font-size:16px}
+  .boot-error p{margin:0 0 14px;font-size:13px;color:var(--ink2)}
+
+  /* ---------- ПАНЕЛЬ ---------- */
+  .panel{background:var(--bg);padding:14px 18px 22px;overflow-y:auto;min-height:0;
+    scrollbar-width:thin;scrollbar-color:var(--accent) #fbe9f3}
+  .panel::-webkit-scrollbar{width:10px}
+  .panel::-webkit-scrollbar-track{background:#fbe9f3;border-radius:8px}
+  .panel::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent),var(--accent2));border-radius:8px;border:2px solid #fbe9f3}
+  .panel::-webkit-scrollbar-thumb:hover{background:linear-gradient(#ff6ba6,#9d74ff)}
+  .panel-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+  .panel-head h2{margin:0;font:700 17px/1.2 "Unbounded",sans-serif}
+  .ver{font:700 10px/1 ui-monospace,monospace;color:var(--accent-ink);background:#ffe3ef;
+    border:1px solid #ffc6dd;padding:4px 7px;border-radius:99px}
+  .sec{padding:10px 0 4px;border-top:1px dashed var(--line);animation:rise .5s ease backwards}
+  .sec:first-of-type{border-top:0}
+  .sec:nth-of-type(2){animation-delay:.05s}.sec:nth-of-type(3){animation-delay:.1s}
+  .sec:nth-of-type(4){animation-delay:.15s}.sec:nth-of-type(5){animation-delay:.2s}
+  .sec:nth-of-type(6){animation-delay:.25s}.sec:nth-of-type(7){animation-delay:.3s}
+  @keyframes rise{from{opacity:0;transform:translateY(8px)}}
+  h3{margin:4px 0 9px;font-size:11px;font-weight:800;color:var(--accent-ink);text-transform:uppercase;letter-spacing:.08em}
+  .hint{font-size:11.5px;color:var(--ink2);margin:8px 0 6px;line-height:1.5}
+
+  .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+  .btn{font:700 12px/1 "Manrope",sans-serif;padding:8px 11px;border-radius:9px;border:1px solid #e8d3de;
+    background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+    transition:border-color .15s,color .15s,transform .1s,box-shadow .15s}
+  .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent-ink);box-shadow:0 2px 10px rgba(255,79,147,.14)}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.active{background:linear-gradient(120deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;
+    box-shadow:0 3px 12px rgba(255,79,147,.35)}
+  .btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .ic{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .panel-toggle{position:absolute;top:14px;right:14px;z-index:12;background:var(--glass);color:#fff;
+    border:1px solid var(--glass-line);backdrop-filter:blur(10px)}
+  .panel-toggle:hover:not(:disabled){color:#ffd2e5;border-color:var(--accent)}
+
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+  .chip{font:700 12px/1 "Manrope",sans-serif;padding:8px 11px;border-radius:99px;border:1px solid #e8d3de;
+    background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:.15s}
+  .chip small{font:800 9.5px/1 ui-monospace,monospace;color:var(--accent-ink);background:#ffe3ef;padding:3px 5px;border-radius:99px}
+  .chip:hover{border-color:var(--accent)}
+  .chip.active{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;
+    box-shadow:0 3px 12px rgba(255,79,147,.35)}
+  .chip.active small{background:rgba(255,255,255,.22);color:#fff}
+
+  .segbar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:7px}
+  .segbtn{border:1px solid #e8d3de;background:var(--surface);border-radius:11px;padding:7px 4px;cursor:pointer;
+    display:grid;place-items:center;gap:2px;color:var(--ink);transition:.15s}
+  .segbtn b{font:700 16px/1 "Unbounded",sans-serif}
+  .segbtn small{font:700 9.5px/1 "Manrope",sans-serif;color:var(--ink2)}
+  .segbtn:hover{border-color:var(--accent)}
+  .segbtn.active{background:linear-gradient(120deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;
+    box-shadow:0 3px 12px rgba(255,79,147,.35)}
+  .segbtn.active small{color:#ffe0ee}
+  .curveinfo{font:700 11px/1.4 ui-monospace,monospace;color:var(--accent-ink);background:#ffeef6;
+    border:1px dashed #ffc6dd;border-radius:9px;padding:6px 9px;margin:0 0 9px}
+
+  .slider{display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin-bottom:9px;font-size:12.5px}
+  .slider label{font-weight:700}
+  .slider output{color:var(--accent-ink);font-variant-numeric:tabular-nums;font:700 11.5px/1.6 ui-monospace,monospace}
+  .slider.off{opacity:.38;pointer-events:none}
+  .slider input{grid-column:1/-1;width:100%;appearance:none;-webkit-appearance:none;height:20px;background:transparent;cursor:pointer;margin:0}
+  .slider input::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,#ffd3e6,#e4d4ff)}
+  .slider input::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-5px;
+    background:var(--accent);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(214,51,119,.45)}
+  .slider input::-moz-range-track{height:6px;border-radius:6px;background:linear-gradient(90deg,#ffd3e6,#e4d4ff)}
+  .slider input::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--accent);border:2.5px solid #fff;box-shadow:0 1px 5px rgba(214,51,119,.45)}
+
+  .switches{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin:4px 0 8px}
+  .switch{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:700;position:relative}
+  .switch input{position:absolute;opacity:0;width:1px;height:1px}
+  .switch .track{width:34px;height:20px;flex:none;border-radius:99px;background:#e9d2e0;position:relative;transition:.18s}
+  .switch .knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+    box-shadow:0 1px 3px rgba(55,36,61,.35);transition:.18s}
+  .switch input:checked + .track{background:linear-gradient(120deg,var(--accent),var(--accent2))}
+  .switch input:checked + .track .knob{left:16px}
+  .switch input:focus-visible + .track{outline:2px solid var(--blue);outline-offset:2px}
+
+  .colorrow{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:12.5px;font-weight:700}
+  .colorrow input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border:1px solid #e8d3de;border-radius:8px;background:none;cursor:pointer;padding:2px}
+  .colorrow input::-webkit-color-swatch-wrapper{padding:0}
+  .colorrow input::-webkit-color-swatch{border:none;border-radius:6px}
+  .colorrow input::-moz-color-swatch{border:none;border-radius:6px}
+  .qrow{display:flex;align-items:center;justify-content:space-between;margin:2px 0 9px;font-size:12.5px;font-weight:700}
+  .qrow select{font:700 12px "Manrope",sans-serif;color:var(--ink);border:1px solid #e8d3de;border-radius:9px;
+    padding:7px 28px 7px 10px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23d63377' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    appearance:none;-webkit-appearance:none;cursor:pointer}
+  .actions{display:flex;flex-wrap:wrap;gap:6px}
+  .actions .btn.icon{padding:8px}
+  @media (prefers-reduced-motion:reduce){
+    .aurora,.sec,.brand,.legend,.fit-dot{animation:none}
+  }
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-undo" viewBox="0 0 20 20"><path d="M4 8h8a4 4 0 1 1 0 8H8"/><path d="M8 4 4 8l4 4"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 20 20"><path d="M16 8H8a4 4 0 1 0 0 8h4"/><path d="m12 4 4 4-4 4"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="3.5"/><circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="7" r="1.2" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1.2" fill="currentColor" stroke="none"/><circle cx="7" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="13" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 20 20"><path d="M17 10a7 7 0 1 1-2.05-4.95"/><path d="M17 3v4h-4"/></symbol>
+    <symbol id="i-png" viewBox="0 0 20 20"><rect x="2.5" y="5" width="15" height="12" rx="2.5"/><circle cx="10" cy="11" r="3.2"/><path d="M7 5l1.2-2h3.6L13 5"/></symbol>
+    <symbol id="i-json" viewBox="0 0 20 20"><path d="M10 3v9"/><path d="m6 8 4 4 4-4"/><path d="M4 15v2h12v-2"/></symbol>
+    <symbol id="i-import" viewBox="0 0 20 20"><path d="M10 12V3"/><path d="m6 7 4-4 4 4"/><path d="M4 15v2h12v-2"/></symbol>
+  </defs>
+</svg>
+
 <div class="app">
   <main class="stage">
+    <div class="aurora a1"></div><div class="aurora a2"></div>
     <div class="gl" id="gl"></div>
-    <button class="btn panel-toggle" id="panel-toggle" title="Скрыть/показать панель ползунков" aria-expanded="true">⚙ Скрыть</button>
+    <div class="grain"></div>
+    <div class="brand">
+      <div class="row"><span class="mark">✿</span><h1>HANAE</h1></div>
+      <div class="sub">студия причёсок · составные кривые Безье · v8</div>
+      <div class="stats" id="stats">загрузка…</div>
+    </div>
+    <div class="legend" id="fit-status"></div>
+    <button class="btn panel-toggle" id="panel-toggle" aria-expanded="true" title="Скрыть/показать панель">⚙ Скрыть</button>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="boot-error" id="boot-error" hidden>
+      <div class="card">
+        <h2>Не удалось загрузить 3D-ядро</h2>
+        <p>Похоже, нет соединения с CDN three.js. Проверьте сеть и попробуйте ещё раз.</p>
+        <button class="btn" onclick="location.reload()">Перезагрузить</button>
+      </div>
+    </div>
   </main>
-  <aside class="panel">
-    <h2>Форма головы</h2>
 
-    <h3>Ракурс</h3>
-    <div class="btnrow">
-      <button class="btn" id="view-front">Анфас</button>
-      <button class="btn" id="view-profile">Профиль</button>
-      <button class="btn" id="view-34">3/4</button>
-      <button class="btn" id="view-reset">Сброс</button>
-    </div>
-    <div class="btnrow">
-      <button class="btn" id="fit-toggle">Подгонка по 3 точкам</button>
-      <button class="btn" id="fit-next" disabled>Другой ракурс</button>
-    </div>
-    <p class="hint" id="fit-status">ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.</p>
+  <aside class="panel" id="panel">
+    <div class="panel-head"><h2>Параметры</h2><span class="ver">v8 · G1</span></div>
 
-    <h3>Голова</h3>
-    <div class="slider"><label for="forehead">Линия волос ④</label><output id="forehead-val"></output><input type="range" id="forehead" min="0.3" max="1.4" step="0.01"></div>
-    <div class="slider"><label for="eye">Уровень глаз ②</label><output id="eye-val"></output><input type="range" id="eye" min="-0.9" max="0.9" step="0.01"></div>
+    <section class="sec">
+      <h3>Ракурс</h3>
+      <div class="btnrow">
+        <button class="btn" id="view-front">Анфас</button>
+        <button class="btn" id="view-profile">Профиль</button>
+        <button class="btn" id="view-34">3/4</button>
+        <button class="btn" id="view-reset">Сброс вида</button>
+      </div>
+      <div class="btnrow">
+        <button class="btn" id="fit-toggle">Подгонка по 3 точкам</button>
+        <button class="btn" id="fit-next" disabled>Другой ракурс</button>
+      </div>
+    </section>
 
-    <h3>Чёлка</h3>
-    <div class="slider"><label for="hair_length">Длина</label><output id="hair_length-val"></output><input type="range" id="hair_length" min="0.2" max="1.5" step="0.01"></div>
-    <div class="slider"><label for="hair_volume">Объём</label><output id="hair_volume-val"></output><input type="range" id="hair_volume" min="0.02" max="0.35" step="0.01"></div>
-    <div class="slider"><label for="hair_bangs_arc">Дуга по лбу</label><output id="hair_bangs_arc-val"></output><input type="range" id="hair_bangs_arc" min="0.2" max="1.2" step="0.01"></div>
-    <div class="slider"><label for="hair_bangs_spread">Доп. разлёт (середина)</label><output id="hair_bangs_spread-val"></output><input type="range" id="hair_bangs_spread" min="0" max="0.6" step="0.01"></div>
-    <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
-    <div class="slider"><label for="hair_tip">Острота кончика</label><output id="hair_tip-val"></output><input type="range" id="hair_tip" min="0" max="0.3" step="0.01"></div>
+    <section class="sec">
+      <h3>Причёска</h3>
+      <div class="chips" id="presets"></div>
+      <div class="switches" id="sw-hair"></div>
+    </section>
 
-    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.</p>
+    <section class="sec">
+      <h3>Кривая Безье</h3>
+      <div class="segbar" id="segbar"></div>
+      <p class="curveinfo" id="curve-info"></p>
+      <div id="sl-curve"></div>
+      <p class="hint">Стыки сегментов гладкие (G1): ручки соседних сегментов лежат на одной прямой. «S-изгиб» работает от 3 сегментов.</p>
+    </section>
+
+    <section class="sec">
+      <h3>Силуэт</h3>
+      <div id="sl-shape"></div>
+    </section>
+
+    <section class="sec">
+      <h3>Голова</h3>
+      <div id="sl-head"></div>
+    </section>
+
+    <section class="sec">
+      <h3>Стиль</h3>
+      <div id="colors"></div>
+      <div id="sl-style"></div>
+      <div class="qrow"><label for="quality">Качество сетки</label>
+        <select id="quality"><option value="low">Низкое</option><option value="medium">Среднее</option><option value="high">Высокое</option></select>
+      </div>
+      <div class="switches" id="sw-view"></div>
+    </section>
+
+    <section class="sec">
+      <h3>Действия</h3>
+      <div class="actions">
+        <button class="btn icon" id="undo-btn" title="Отменить (Ctrl+Z)" aria-label="Отменить"><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button class="btn icon" id="redo-btn" title="Вернуть (Ctrl+Shift+Z)" aria-label="Вернуть"><svg class="ic"><use href="#i-redo"/></svg></button>
+        <button class="btn" id="rand-btn"><svg class="ic"><use href="#i-dice"/></svg>Случайно</button>
+        <button class="btn" id="reset-btn"><svg class="ic"><use href="#i-reset"/></svg>Сброс</button>
+        <button class="btn" id="png-btn"><svg class="ic"><use href="#i-png"/></svg>PNG</button>
+        <button class="btn" id="json-btn"><svg class="ic"><use href="#i-json"/></svg>JSON</button>
+        <button class="btn" id="import-btn"><svg class="ic"><use href="#i-import"/></svg>Импорт</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint">PNG — с прозрачным фоном. JSON хранит параметры и ракурс, «Импорт» восстанавливает их.</p>
+    </section>
   </aside>
 </div>
+
+<script>
+  window.addEventListener('load', () => setTimeout(() => {
+    if (!window.__HANAE_OK) document.getElementById('boot-error').hidden = false;
+  }, 4500));
+</script>
+
 <script type="module">
 import * as THREE from 'three';
 
 /* ============================================================
- * 1. ЯДРО
+ * 1. ЯДРО ГЕОМЕТРИИ
  * ============================================================ */
-const COLORS = {
-  red: '#f03e6e', blue: '#3b7cff', gray: '#d4ccdc',
-  hair: '#b8b0c4', hairOutline: '#5a4a60',
-};
+const COLORS = { red:'#f03e6e', blue:'#3d7bff', gray:'#d8cfe4', hairOutline:'#3a2a4e',
+                 accent:'#ff4f93', amber:'#ffb454', handle:'#5d8dff' };
 const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1]);
 
 const makeBall = ({ cut, r0, top = 1, back = 1 }) => {
@@ -219,21 +422,15 @@ function sphereGeometry(solid) {
 }
 
 /* ============================================================
- * 2. КАРКАС
+ * 2. КАРКАС ГОЛОВЫ
  * ============================================================ */
 function buildGuides(p, ball, add) {
   const { width, cut, r0, stretch } = ball;
-  const zEye = p.eye * r0;
-  const zHair = p.forehead * r0;
-  const zNose = -r0;
-  const xPlane = cut;
-
+  const zEye = p.eye * r0, zHair = p.forehead * r0, zNose = -r0, xPlane = cut;
   const rim = (t, x = xPlane) => {
     const [, y, z] = stretch(0, r0 * Math.cos(t), r0 * Math.sin(t));
     return [x, y, z];
   };
-
-  // ① Профиль
   {
     const pts = [];
     for (let i = 0; i < 128; i++) {
@@ -242,7 +439,6 @@ function buildGuides(p, ball, add) {
     }
     add('1', 'red', pts, true);
   }
-
   const ring = (z) => {
     const zu = z / ball.sz(z);
     const rho = Math.sqrt(Math.max(0, 1 - zu * zu));
@@ -262,20 +458,12 @@ function buildGuides(p, ball, add) {
     };
     return [arc(-Math.PI + t0, -t0), arc(t0, Math.PI - t0)];
   };
-
   for (const [id, color, z] of [['2', 'red', zEye], ['4', 'blue', zHair]]) {
-    const parts = ring(z);
-    for (const part of parts) add(id, color, part.pts, part.closed);
+    for (const part of ring(z)) add(id, color, part.pts, part.closed);
   }
-  {
-    const parts = ring(zNose);
-    for (const part of parts) add('5', 'blue', part.pts, part.closed);
-  }
-
-  // ③ Боковой срез
+  for (const part of ring(zNose)) add('5', 'blue', part.pts, part.closed);
   for (const sx of [1, -1]) {
-    const x = sx * xPlane;
-    const circle = [];
+    const x = sx * xPlane, circle = [];
     for (let i = 0; i < 128; i++) circle.push(rim((i / 128) * Math.PI * 2, x));
     add('3', 'red', circle, true);
     add('3', 'red', [rim(Math.PI / 2, x), rim(-Math.PI / 2, x)]);
@@ -284,102 +472,153 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v6: миндаль (точка в корне и в кончике)
+ * 3. ВОЛОСЫ — составные кубические кривые Безье (G1)
  * ============================================================ */
-function buildBangs(p, ball) {
-  const { width } = ball;
+const mulberry32 = (a) => () => {
+  a |= 0; a = (a + 0x6D2B79F5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const ease = (t) => t * t * (3 - 2 * t);
+const widthProfile = (t, tip, exp = 0.85) =>
+  (1 - tip) * Math.pow(Math.max(0, Math.sin(Math.PI * t)), exp) + tip * t;
 
-  const arc = p.hair_bangs_arc;
-  const vol = p.hair_volume;
-  const spread = p.hair_bangs_spread;
-  const lift = Math.max(0.01, p.hair_lift);
-  const tipMin = Math.max(0, Math.min(0.3, p.hair_tip));
+/* Цепочка из n кубических сегментов: 3n+1 точек.
+   Якоря расставляет пресет/ползунки, ручки — автоматически, коллинеарно (G1). */
+function buildChain(s, spec) {
+  const n = s.segments;
+  const len = s.length * (spec.len ?? 1);
+  const vol = s.volume + (spec.volAdd ?? 0);
+  const zTip = Math.max(-0.85, 1 - len * 1.05);
+  const drop = 1 - zTip;
+  const A = [];
+  for (let k = 0; k <= n; k++) {
+    const f = k / n, z = 1 - drop * f;
+    const r = Math.sqrt(Math.max(0, 1 - z * z));
+    let y = 0;
+    if (k > 0) {
+      const clear = 0.12 + vol * (1.5 + 2.0 * Math.sin(Math.PI * Math.min(1, f * 1.15)));
+      y = -(r + clear);
+      if (k === n) y -= s.flick * 0.55;
+      if (n >= 3) {
+        y -= s.curl * 0.45 * Math.sin(Math.PI * f);
+        if (k === n) y += s.curl * 0.25;
+      }
+    }
+    A.push([y, z]);
+  }
+  const pts = [A[0]];
+  for (let k = 0; k < n; k++) {
+    const a = A[k], b = A[k + 1];
+    const dPrev = Math.hypot(b[0]-a[0], b[1]-a[1]) / 3;
+    const dNext = k + 2 <= n ? Math.hypot(A[k+2][0]-b[0], A[k+2][1]-b[1]) / 3 : dPrev;
+    let tA = null;
+    if (k > 0) {
+      const v = [b[0]-A[k-1][0], b[1]-A[k-1][1]], l = Math.hypot(...v) || 1;
+      tA = [v[0]/l, v[1]/l];
+    }
+    let tB;
+    if (k === n - 1) {
+      const v = [-(0.15 + s.flick * 0.8), -1], l = Math.hypot(...v);
+      tB = [v[0]/l, v[1]/l];
+    } else {
+      const v = [A[k+2][0]-a[0], A[k+2][1]-a[1]], l = Math.hypot(...v) || 1;
+      tB = [v[0]/l, v[1]/l];
+    }
+    const h1 = k === 0 ? [0, 1 + 0.04 + s.lift] : [a[0]+tA[0]*dPrev, a[1]+tA[1]*dPrev];
+    const h2 = [b[0]-tB[0]*dNext, b[1]-tB[1]*dNext];
+    pts.push(h1, h2, b);
+  }
+  return pts;
+}
 
-  const z3 = Math.max(-0.6, 1 - p.hair_length);
-  const z2 = 1 - (1 - z3) * 0.45;
+function evalChain(pts, t) {
+  const n = (pts.length - 1) / 3;
+  const u = Math.min(0.999999, Math.max(0, t)) * n;
+  const si = Math.min(n - 1, Math.floor(u)), x = u - si, u1 = 1 - x;
+  const p0 = pts[si*3], p1 = pts[si*3+1], p2 = pts[si*3+2], p3 = pts[si*3+3];
+  const w0 = u1*u1*u1, w1 = 3*u1*u1*x, w2 = 3*u1*x*x, w3 = x*x*x;
+  return [w0*p0[0]+w1*p1[0]+w2*p2[0]+w3*p3[0], w0*p0[1]+w1*p1[1]+w2*p2[1]+w3*p3[1]];
+}
 
-  const c0 = { y: 0, z: 1 };
-  const c1 = { y: 0, z: 1 + lift };
-  const r2 = Math.sqrt(Math.max(0, 1 - z2 * z2));
-  const c2 = { y: -(r2 + 0.40 + vol * 2.5), z: z2 };
-  const r3 = Math.sqrt(Math.max(0, 1 - z3 * z3));
-  const c3 = { y: -(r3 + 0.12 + vol * 1.0), z: z3 };
+/* Спецификации прядей текущей причёски */
+function strandSpecs(s) {
+  const specs = [], rng = mulberry32(s.seed | 0), P = s.part;
+  if (s.preset === 'straight') {
+    specs.push({ c0: 0, c1: 0, w: 1, len: 1, slant: 0, spreadMul: 1 });
+  } else if (s.preset === 'curtain' || s.preset === 'scurl') {
+    const g = 0.05 + P * 0.20, sw = 0.25 + P * 0.95;
+    for (const side of [-1, 1])
+      specs.push({ c0: side*g, c1: side*(g+sw), w: .62, len: 1, slant: side*.22, spreadMul: .25 });
+  } else if (s.preset === 'side') {
+    specs.push({ c0: -.12*s.drift, c1: .75*s.drift, w: 1, len: 1, slant: .28*s.drift, spreadMul: .6 });
+  } else if (s.preset === 'choppy') {
+    const n = Math.round(s.count);
+    for (let i = 0; i < n; i++) {
+      const f = n === 1 ? 0 : (i / (n - 1)) * 2 - 1, c = f * s.arc * .85;
+      specs.push({ c0: c*.8, c1: c*1.1, w: .30, len: 1 + (rng()*2-1)*.45*s.jitter,
+                   slant: (rng()*2-1)*.3*s.jitter, spreadMul: .15, tipMul: .6 });
+    }
+  }
+  if (s.sideLocks) for (const side of [-1, 1])
+    specs.push({ c0: side*1.12, c1: side*1.24, w: .26, len: 1.55, slant: side*.10, spreadMul: 0, tipMul: .35 });
+  if (s.backHair)
+    specs.push({ c0: Math.PI, c1: Math.PI, w: 2.35, len: 1.5, slant: 0, spreadMul: 0, wExp: .55, minTip: .22, volAdd: .05 });
+  return specs;
+}
 
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    return (1 - tipMin) * Math.pow(Math.max(0, s), 0.85) + tipMin * t;
-  };
-
-  const NS = 48, NT = 32;
-  const grid = [];
-
+function buildStrandGeometry(spec, s, ball, Q) {
+  const chain = buildChain(s, spec);
+  const tip = Math.min(0.3, Math.max(s.tip * (spec.tipMul ?? 1), spec.minTip ?? 0));
+  const exp = spec.wExp ?? 0.85;
+  const NS = Q.ns, NT = Q.nt;
+  const rows = [];
+  for (let j = 0; j <= NT; j++) {
+    const t = j / NT, [yc, zc] = evalChain(chain, t);
+    rows.push({ t, yc, zc, prof: widthProfile(t, tip, exp),
+                c: spec.c0 + (spec.c1 - spec.c0) * ease(t),
+                sp: Math.pow(Math.sin(Math.PI * t), 1.5) });
+  }
+  const pos = [], grid = [];
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1;
-    const row = [];
+    const u = (i / NS) * 2 - 1, row = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j / NT;
-
-      const u = 1 - t;
-      const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
-      let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
-      let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-
-      if (t > 0.01) {
-        const minR = 1.015;
+      const R = rows[j];
+      let yc = R.yc, zc = R.zc - (spec.slant ?? 0) * u * R.t * R.t;
+      if (R.t > 0.01) {
         const rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) {
-          const needY = Math.sqrt(Math.max(0, minR*minR - zc*zc));
-          yc = -Math.max(-yc, needY);
+        if (rsq < 1.015 * 1.015) {
+          const need = Math.sqrt(Math.max(0, 1.015*1.015 - zc*zc));
+          yc = -Math.max(-yc, need);
         }
       }
-
-      const prof = widthProfile(t);
-      const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-
-      const xu = -yc * Math.sin(theta);
-      const yu =  yc * Math.cos(theta);
-      const zu =  zc;
-
-      const x = width * xu;
-      const y = ball.sy(yu) * yu;
-      const z = ball.sz(zu) * zu;
-      row.push([x, y, z]);
+      const theta = R.c + u * (s.arc * spec.w * R.prof + s.spread * (spec.spreadMul ?? .25) * R.sp);
+      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
+      const p = ball.stretch(xu, yu, zc);
+      row.push(p); pos.push(p[0], p[2], -p[1]);
     }
     grid.push(row);
   }
-
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    pos.push(pp[0], pp[2], -pp[1]);
-  }
-  const stride = NT + 1;
+  const idx = [], stride = NT + 1;
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a = i * stride + j;
-    const b = (i + 1) * stride + j;
-    const c = (i + 1) * stride + j + 1;
-    const d = i * stride + j + 1;
-    idx.push(a, b, d);
-    idx.push(b, c, d);
+    const a = i*stride+j, b = (i+1)*stride+j, c = (i+1)*stride+j+1, d = i*stride+j+1;
+    idx.push(a, b, d); idx.push(b, c, d);
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   surface.setIndex(idx);
   surface.computeVertexNormals();
-
   const nAttr = surface.getAttribute('normal');
-  const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  const tangentBot = new THREE.Vector3(0, -1, 0).normalize();
   for (let i = 0; i <= NS; i++) {
-    for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
-      const k = i * stride + j;
+    for (const [j, ty] of [[0, 1], [NT, -1]]) {
+      const k = i*stride+j;
       const nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-      if (nx*nx + ny*ny + nz*nz < 1e-8) {
-        nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
-      }
+      if (nx*nx + ny*ny + nz*nz < 1e-8) nAttr.setXYZ(k, 0, ty, 0);
     }
   }
   nAttr.needsUpdate = true;
+  surface.computeBoundingSphere();
 
   const loop = [];
   const pushPt = (pp) => {
@@ -391,116 +630,204 @@ function buildBangs(p, ball) {
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
   for (let j = NT - 1; j >= 1; j--) pushPt(grid[NS][j]);
   for (let i = NS - 1; i >= 1; i--) pushPt(grid[i][0]);
-
   if (loop.length > 1) {
-    const first = loop[0], last = loop[loop.length - 1];
-    if (Math.hypot(first[0]-last[0], first[1]-last[1], first[2]-last[2]) < 1e-5) loop.pop();
+    const f = loop[0], l = loop[loop.length - 1];
+    if (Math.hypot(f[0]-l[0], f[1]-l[1], f[2]-l[2]) < 1e-5) loop.pop();
   }
-
-  const outlineBuilder = new GeoBuilder();
-  addTube(outlineBuilder, loop.map(v3), true, 0.016);
-  const outline = outlineBuilder.geometry();
-
-  return { surface, outline };
+  return { geo: surface, loop, chain };
 }
 
 /* ============================================================
- * 4. СБОРКА
- * ============================================================ */
-function buildAll(p, line) {
-  const ball = makeBall(p);
-  const red = new GeoBuilder(), blue = new GeoBuilder();
-  const add = (id, color, pts, closed) => {
-    addTube(color === 'red' ? red : blue, pts.map(v3), closed, line);
-  };
-  buildGuides(p, ball, add);
-  const bangs = buildBangs(p, ball);
-  return {
-    sphere: sphereGeometry(p),
-    red: red.geometry(),
-    blue: blue.geometry(),
-    bangs: bangs.surface,
-    bangsOutline: bangs.outline,
-  };
-}
-
-/* ============================================================
- * 5. СЦЕНА (камера неподвижна)
+ * 4. СЦЕНА
  * ============================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 document.getElementById('gl').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-camera.position.set(0, 0, 6); // направление не меняется, зум — только camera.zoom
-scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-const key = new THREE.DirectionalLight(0xffffff, 1.2);
-key.position.set(-2.5, 3, 4);
-scene.add(key);
+camera.position.set(0, 0, 6);
 
-const gradient = new THREE.DataTexture(new Uint8Array([150, 205, 255]), 3, 1, THREE.RedFormat);
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const key = new THREE.DirectionalLight(0xfff0e4, 1.5); key.position.set(-2.5, 3, 4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x86a8ff, 1.2); rim.position.set(2.5, 2, -3.5); scene.add(rim);
+const fill = new THREE.DirectionalLight(0xff9fd0, 0.45); fill.position.set(3, -1.5, 2.5); scene.add(fill);
+
+const gradient = new THREE.DataTexture(new Uint8Array([80, 130, 195, 255]), 4, 1, THREE.RedFormat);
 gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
 gradient.needsUpdate = true;
+
+function radialTexture(size, stops) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+  for (const [o, col] of stops) g.addColorStop(o, col);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+
+/* Гало-подложка за головой */
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: radialTexture(256, [[0,'rgba(255,120,190,.85)'],[.45,'rgba(140,90,255,.28)'],[1,'rgba(140,90,255,0)']]),
+  transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+halo.position.set(0, .15, -2.6); halo.scale.set(5.2, 5.2, 1);
+scene.add(halo);
+
+/* Пыльца-атмосфера */
+const P_COUNT = 110;
+const pBase = new Float32Array(P_COUNT * 3), pPhase = new Float32Array(P_COUNT), pSpeed = new Float32Array(P_COUNT);
+const pCol = new Float32Array(P_COUNT * 3);
+const dustPalette = ['#ff6fae', '#7fa8ff', '#ffc46f', '#b58cff'].map((c) => new THREE.Color(c));
+for (let i = 0; i < P_COUNT; i++) {
+  pBase[i*3]   = (Math.random()*2-1) * 4;
+  pBase[i*3+1] = (Math.random()*2-1) * 2.6;
+  pBase[i*3+2] = -0.6 - Math.random() * 2.6;
+  pPhase[i] = Math.random() * Math.PI * 2;
+  pSpeed[i] = 0.25 + Math.random() * 0.6;
+  const c = dustPalette[(Math.random()*dustPalette.length)|0];
+  pCol[i*3] = c.r; pCol[i*3+1] = c.g; pCol[i*3+2] = c.b;
+}
+const pGeo = new THREE.BufferGeometry();
+pGeo.setAttribute('position', new THREE.BufferAttribute(pBase.slice(), 3));
+pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const dust = new THREE.Points(pGeo, new THREE.PointsMaterial({
+  size: .085, map: radialTexture(64, [[0,'rgba(255,255,255,1)'],[.4,'rgba(255,255,255,.5)'],[1,'rgba(255,255,255,0)']]),
+  transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexColors: true, sizeAttenuation: true,
+}));
+dust.frustumCulled = false;
+const atmoGroup = new THREE.Group(); atmoGroup.add(dust); scene.add(atmoGroup);
+function updateParticles(t) {
+  const a = pGeo.getAttribute('position');
+  for (let i = 0; i < P_COUNT; i++) {
+    a.array[i*3]   = pBase[i*3]   + Math.cos(t*pSpeed[i] + pPhase[i]) * .18;
+    a.array[i*3+1] = pBase[i*3+1] + Math.sin(t*pSpeed[i]*.8 + pPhase[i]) * .26;
+  }
+  a.needsUpdate = true;
+}
 
 const head = new THREE.Group();
 head.position.set(0, 0.18, 0);
 scene.add(head);
 
-const sphereMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
-  color: COLORS.gray, gradientMap: gradient,
-}));
+const headMat = new THREE.MeshToonMaterial({ color: COLORS.gray, gradientMap: gradient });
+const hairMat = new THREE.MeshToonMaterial({
+  color: '#c0aee8', gradientMap: gradient, side: THREE.DoubleSide,
+  transparent: true, opacity: .9, depthWrite: false,
+  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+});
+const outlineMat = new THREE.MeshBasicMaterial({ color: COLORS.hairOutline, transparent: true, opacity: 1, depthWrite: false });
+
+const sphereMesh = new THREE.Mesh(undefined, headMat);
 const redMesh  = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.red }));
 const blueMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.blue }));
+const outlineMesh = new THREE.Mesh(undefined, outlineMat);
+outlineMesh.renderOrder = 2;
+const hairGroup = new THREE.Group();
+head.add(sphereMesh, redMesh, blueMesh, hairGroup, outlineMesh);
+let hairMeshes = [];
 
-const bangsMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
-  color: COLORS.hair,
-  gradientMap: gradient,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.65,
-  depthWrite: false,
-  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-}));
-bangsMesh.renderOrder = 1;
+/* Отладочный слой: точки/ручки кривой */
+const dbgGroup = new THREE.Group(); head.add(dbgGroup);
+const dbgLines = new THREE.LineSegments(new THREE.BufferGeometry(),
+  new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .95, depthTest: false }));
+dbgLines.renderOrder = 6; dbgLines.frustumCulled = false;
+const anchorInst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8),
+  new THREE.MeshBasicMaterial({ color: COLORS.amber, depthTest: false, transparent: true, opacity: .95 }), 64);
+const handleInst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7),
+  new THREE.MeshBasicMaterial({ color: COLORS.handle, depthTest: false, transparent: true, opacity: .9 }), 128);
+anchorInst.renderOrder = handleInst.renderOrder = 6;
+anchorInst.frustumCulled = handleInst.frustumCulled = false;
+anchorInst.count = handleInst.count = 0;
+dbgGroup.add(dbgLines, anchorInst, handleInst);
 
-const bangsOutlineMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({
-  color: COLORS.hairOutline,
-  transparent: true,
-  opacity: 1.0,
-  depthWrite: false,
-}));
-bangsOutlineMesh.renderOrder = 2;
-
-head.add(sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh);
-
-// Маркеры-ландмарки для режима подгонки (видны только в нём)
+/* Маркеры подгонки */
 const markerGeo = new THREE.SphereGeometry(0.035, 16, 12);
-const markers = [0xff5c93, 0xff5c93, 0x3b7cff].map((c) => {
-  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
-    color: c, transparent: true, depthTest: false,
-  }));
-  m.renderOrder = 4;
-  m.visible = false;
-  head.add(m);
-  return m;
+const markers = [0xff5c93, 0xff5c93, 0x3d7bff].map((c) => {
+  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false }));
+  m.renderOrder = 4; m.visible = false; head.add(m); return m;
 });
 
 /* ============================================================
- * 6. ВИД, ИСТОРИЯ, РЕНДЕР ПО ТРЕБОВАНИЮ
+ * 5. СОСТОЯНИЕ, ПРЕСЕТЫ, КОНФИГ КОНТРОЛОВ
+ * ============================================================ */
+const QUALITY = { low: { ns: 18, nt: 26, pr: 1 }, medium: { ns: 30, nt: 40, pr: 1.5 }, high: { ns: 40, nt: 56, pr: 2 } };
+const PRESETS = {
+  straight: { label: 'Прямая',  patch: { segments:1, length:.7,  volume:.10, arc:.70, spread:.25, lift:.15, tip:0,   flick:.10, curl:.2, part:.4, drift:.5 } },
+  curtain:  { label: 'Шторка',  patch: { segments:2, length:1.1, volume:.12, arc:.62, spread:.10, lift:.12, tip:.12, flick:.38, curl:.2, part:.5, drift:.5 } },
+  side:     { label: 'Косая',   patch: { segments:2, length:.85, volume:.13, arc:.72, spread:.15, lift:.18, tip:.06, flick:.28, curl:.2, part:.4, drift:.6 } },
+  choppy:   { label: 'Рваная',  patch: { segments:2, length:.8,  volume:.11, arc:.85, spread:.06, lift:.14, tip:.03, flick:.30, curl:.2, part:.4, drift:.5, count:6, jitter:.5 } },
+  scurl:    { label: 'S-локон', patch: { segments:3, length:1.25,volume:.15, arc:.60, spread:.06, lift:.14, tip:.05, flick:.12, curl:.5, part:.3, drift:.5 } },
+};
+const DEFAULTS = {
+  preset: 'curtain', segments: 2,
+  cut: .73, r0: .68, top: 1, back: 1, eye: 0, forehead: 1,
+  length: 1.1, volume: .12, arc: .62, spread: .10, lift: .12, tip: .12, flick: .38, curl: .2,
+  part: .5, drift: .5, count: 6, jitter: .5, seed: 7,
+  sideLocks: true, backHair: false,
+  hairColor: '#c0aee8', outlineColor: '#3a2a4e', outlineW: .016, opacity: .9,
+  guides: true, showPoints: true, wireframe: false, particles: true,
+  quality: (matchMedia('(pointer:coarse)').matches || innerWidth < 720) ? 'medium' : 'high',
+};
+let state = { ...DEFAULTS };
+
+const SLIDERS = [
+  { g:'head',  k:'forehead', label:'Линия волос ④',      min:.3,  max:1.4, step:.01 },
+  { g:'head',  k:'eye',      label:'Уровень глаз ②',      min:-.9, max:.9,  step:.01 },
+  { g:'head',  k:'cut',      label:'Ширина лица',         min:.55, max:.92, step:.01 },
+  { g:'head',  k:'top',      label:'Макушка',             min:.8,  max:1.25,step:.01 },
+  { g:'head',  k:'back',     label:'Затылок',             min:.85, max:1.2, step:.01 },
+  { g:'curve', k:'length',   label:'Длина',               min:.2,  max:1.5, step:.01 },
+  { g:'curve', k:'lift',     label:'Подъём у корня',      min:0,   max:.4,  step:.01 },
+  { g:'curve', k:'volume',   label:'Объём',               min:.02, max:.35, step:.01 },
+  { g:'curve', k:'flick',    label:'Отгиб кончика',       min:0,   max:.6,  step:.01 },
+  { g:'curve', k:'curl',     label:'S-изгиб',             min:0,   max:.8,  step:.01 },
+  { g:'shape', k:'arc',      label:'Дуга (ширина)',       min:.2,  max:1.2, step:.01 },
+  { g:'shape', k:'spread',   label:'Разлёт в середине',   min:0,   max:.6,  step:.01 },
+  { g:'shape', k:'tip',      label:'Притупление кончика', min:0,   max:.3,  step:.01 },
+  { g:'shape', k:'part',     label:'Развод (пробор)',     min:0,   max:1,   step:.01 },
+  { g:'shape', k:'drift',    label:'Увод в сторону',      min:0,   max:1,   step:.01 },
+  { g:'shape', k:'count',    label:'Прядей',              min:3,   max:9,   step:1, fmt:(v)=>v.toFixed(0) },
+  { g:'shape', k:'jitter',   label:'Разброс длины',       min:0,   max:1,   step:.01 },
+  { g:'style', k:'outlineW', label:'Толщина контура',     min:0,   max:.03, step:.001, fmt:(v)=>v.toFixed(3) },
+  { g:'style', k:'opacity',  label:'Плотность цвета',     min:.3,  max:1,   step:.01 },
+];
+const TOGGLES = [
+  { k:'sideLocks',  label:'Виски',          group:'sw-hair' },
+  { k:'backHair',   label:'Затылок',        group:'sw-hair' },
+  { k:'guides',     label:'Каркас головы',  group:'sw-view' },
+  { k:'showPoints', label:'Точки кривой',   group:'sw-view' },
+  { k:'wireframe',  label:'Сетка (wire)',   group:'sw-view' },
+  { k:'particles',  label:'Атмосфера',      group:'sw-view' },
+];
+const COLOR_FIELDS = [
+  { k:'hairColor',    label:'Цвет волос' },
+  { k:'outlineColor', label:'Цвет контура' },
+];
+const AFFECT = {
+  forehead:'head', eye:'head', cut:'both', top:'both', back:'both',
+  length:'hair', lift:'hair', volume:'hair', flick:'hair', curl:'hair',
+  arc:'hair', spread:'hair', tip:'hair', part:'hair', drift:'hair', count:'hair', jitter:'hair',
+  outlineW:'hair', opacity:'mat', hairColor:'mat', outlineColor:'mat',
+};
+const RANGES = {}; for (const s of SLIDERS) RANGES[s.k] = [s.min, s.max];
+Object.assign(RANGES, { r0:[.3,.9], seed:[0,1e9], segments:[1,3] });
+const clampNum = (v, a, b) => Math.min(b, Math.max(a, v));
+const plural = (n, a, b, c) => { const m = n%10, h = n%100;
+  return m===1 && h!==11 ? a : m>=2 && m<=4 && (h<12||h>14) ? b : c; };
+
+/* ============================================================
+ * 6. ВИД, ИСТОРИЯ, ИНВАЛИДАЦИЯ
  * ============================================================ */
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, ZMIN = 0.3, ZMAX = 6;
 const DEG = Math.PI / 180;
 let visibleH = NEED_H;
 const clampZoom = (z) => Math.min(ZMAX, Math.max(ZMIN, z));
-
-let pending = false;
-function requestRender() {
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(() => { pending = false; renderer.render(scene, camera); });
-}
+let dirty = true, headDirty = true, hairDirty = true;
+let spin = null, spinVel = null, lastMoveT = 0;
+let strandCount = 0;
+const requestRender = () => { dirty = true; };
 
 function getView() {
   const q = head.quaternion;
@@ -518,14 +845,29 @@ function setView(v) {
   return true;
 }
 
-const undoStack = [];
-function pushHistory() {
-  undoStack.push(getView());
-  if (undoStack.length > 100) undoStack.shift();
+const undoStack = [], redoStack = [];
+let gestureBefore = null;
+const snapshot = () => JSON.stringify({ p: state, v: getView() });
+function commit(before) {
+  undoStack.push(before);
+  if (undoStack.length > 80) undoStack.shift();
+  redoStack.length = 0;
+  updateHistoryUI();
 }
-function undo() {
-  const v = undoStack.pop();
-  if (v) setView(v);
+const pushHistory = () => commit(snapshot());
+function applySnapshot(snap) {
+  const o = JSON.parse(snap);
+  Object.assign(state, o.p);
+  spin = null; spinVel = null;
+  syncUI(); applyQuality(); applyStyle();
+  headDirty = hairDirty = true;
+  setView(o.v);
+}
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); applySnapshot(undoStack.pop()); updateHistoryUI(); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); applySnapshot(redoStack.pop()); updateHistoryUI(); }
+function updateHistoryUI() {
+  document.getElementById('undo-btn').disabled = !undoStack.length;
+  document.getElementById('redo-btn').disabled = !redoStack.length;
 }
 
 const glHost = document.getElementById('gl');
@@ -543,93 +885,272 @@ function resize() {
 new ResizeObserver(resize).observe(glHost);
 
 /* ============================================================
- * 7. СОСТОЯНИЕ
+ * 7. ПЕРЕСБОРКА
  * ============================================================ */
-const state = {
-  cut: 0.73, r0: 0.68, top: 1, back: 1,
-  eye: 0, forehead: 1,
-  hair_length: 0.7, hair_volume: 0.1,
-  hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
-  hair_lift: 0.15,
-  hair_tip: 0,
-};
-
-function rebuild() {
-  const built = buildAll(state, 0.012);
-  for (const m of [sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh]) m.geometry?.dispose();
-  sphereMesh.geometry = built.sphere;
-  redMesh.geometry    = built.red;
-  blueMesh.geometry   = built.blue;
-  bangsMesh.geometry  = built.bangs;
-  bangsOutlineMesh.geometry = built.bangsOutline;
+function rebuildHead() {
+  const red = new GeoBuilder(), blue = new GeoBuilder();
+  const add = (id, color, pts, closed) => addTube(color === 'red' ? red : blue, pts.map(v3), closed, 0.012);
+  buildGuides(state, makeBall(state), add);
+  sphereMesh.geometry?.dispose(); sphereMesh.geometry = sphereGeometry(state);
+  redMesh.geometry?.dispose();  redMesh.geometry = red.geometry();
+  blueMesh.geometry?.dispose(); blueMesh.geometry = blue.geometry();
   updateMarkers();
-  requestRender();
 }
 
-function bindSlider(id, key, fmt) {
-  const input = document.getElementById(id);
-  const out = document.getElementById(id + '-val');
-  const sync = () => { input.value = state[key]; out.textContent = fmt(state[key]); };
-  input.addEventListener('input', () => {
-    state[key] = Number(input.value);
-    out.textContent = fmt(state[key]);
-    rebuild();
-  });
-  sync();
+const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _S = new THREE.Vector3(), _P = new THREE.Vector3();
+const cAccent = new THREE.Color(COLORS.accent), cHandle = new THREE.Color(COLORS.handle);
+
+function rebuildHair() {
+  const ball = makeBall(state), Q = QUALITY[state.quality];
+  const specs = strandSpecs(state);
+  for (const m of hairMeshes) { hairGroup.remove(m); m.geometry.dispose(); }
+  hairMeshes = [];
+  const ob = new GeoBuilder();
+  const dbgPos = [], dbgCol = [];
+  let ai = 0, hi = 0;
+  for (const spec of specs) {
+    const { geo, loop, chain } = buildStrandGeometry(spec, state, ball, Q);
+    const mesh = new THREE.Mesh(geo, hairMat);
+    mesh.renderOrder = 1;
+    hairGroup.add(mesh); hairMeshes.push(mesh);
+    if (state.outlineW > 0.0005 && loop.length > 3) addTube(ob, loop.map(v3), true, state.outlineW);
+
+    const tf = (yz, t) => {
+      const th = spec.c0 + (spec.c1 - spec.c0) * ease(t);
+      return v3(ball.stretch(-yz[0]*Math.sin(th), yz[0]*Math.cos(th), yz[1]));
+    };
+    const SAMPLES = 48;
+    let prev = tf(evalChain(chain, 0), 0);
+    for (let k = 1; k <= SAMPLES; k++) {
+      const t = k / SAMPLES, cur = tf(evalChain(chain, t), t);
+      dbgPos.push(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z);
+      dbgCol.push(cAccent.r, cAccent.g, cAccent.b, cAccent.r, cAccent.g, cAccent.b);
+      prev = cur;
+    }
+    const nSeg = (chain.length - 1) / 3;
+    for (let k = 0; k < nSeg; k++) {
+      const i0 = k * 3, den = 3 * nSeg;
+      const A = tf(chain[i0], i0/den), H1 = tf(chain[i0+1], (i0+1)/den),
+            H2 = tf(chain[i0+2], (i0+2)/den), B = tf(chain[i0+3], (i0+3)/den);
+      dbgPos.push(A.x,A.y,A.z,H1.x,H1.y,H1.z, B.x,B.y,B.z,H2.x,H2.y,H2.z);
+      for (let q = 0; q < 4; q++) dbgCol.push(cHandle.r, cHandle.g, cHandle.b);
+      if (ai < 64) { _M.compose(_P.copy(A), _Q, _S.setScalar(.024)); anchorInst.setMatrixAt(ai++, _M); }
+      if (ai < 64 && k === nSeg-1) { _M.compose(_P.copy(B), _Q, _S.setScalar(.024)); anchorInst.setMatrixAt(ai++, _M); }
+      if (hi < 126) { _M.compose(_P.copy(H1), _Q, _S.setScalar(.015)); handleInst.setMatrixAt(hi++, _M); }
+      if (hi < 126) { _M.compose(_P.copy(H2), _Q, _S.setScalar(.015)); handleInst.setMatrixAt(hi++, _M); }
+    }
+  }
+  anchorInst.count = ai; anchorInst.instanceMatrix.needsUpdate = true;
+  handleInst.count = hi; handleInst.instanceMatrix.needsUpdate = true;
+  outlineMesh.geometry?.dispose();
+  outlineMesh.geometry = ob.geometry();
+  outlineMesh.visible = state.outlineW > 0.0005;
+  dbgLines.geometry.dispose();
+  const dg = new THREE.BufferGeometry();
+  dg.setAttribute('position', new THREE.Float32BufferAttribute(dbgPos, 3));
+  dg.setAttribute('color', new THREE.Float32BufferAttribute(dbgCol, 3));
+  dbgLines.geometry = dg;
+  strandCount = specs.length;
 }
-bindSlider('forehead', 'forehead', (v) => v.toFixed(2));
-bindSlider('eye', 'eye', (v) => v.toFixed(2));
-bindSlider('hair_length', 'hair_length', (v) => v.toFixed(2));
-bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
-bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
-bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
-bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
-bindSlider('hair_tip', 'hair_tip', (v) => v.toFixed(2));
+
+function applyStyle() {
+  hairMat.color.set(state.hairColor);
+  hairMat.opacity = state.opacity;
+  hairMat.wireframe = state.wireframe;
+  headMat.wireframe = state.wireframe;
+  outlineMat.color.set(state.outlineColor);
+  redMesh.visible = blueMesh.visible = state.guides;
+  dbgGroup.visible = state.showPoints;
+  atmoGroup.visible = state.particles;
+  dirty = true;
+}
+function applyQuality() {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[state.quality].pr));
+  resize();
+  hairDirty = true;
+}
+function setParam(k, v) {
+  state[k] = v;
+  const a = AFFECT[k];
+  if (a === 'head') headDirty = true;
+  else if (a === 'both') headDirty = hairDirty = true;
+  else if (a === 'hair') hairDirty = true;
+  else if (a === 'mat') applyStyle();
+  dirty = true;
+}
 
 /* ============================================================
- * 8. ЖЕСТЫ — виртуальный трекбол на Pointer Events
+ * 8. UI: ГЕНЕРАЦИЯ И СИНХРОНИЗАЦИЯ
+ * ============================================================ */
+const sliderRefs = new Map(), toggleRefs = new Map(), colorRefs = new Map();
+const chipRefs = new Map(), segRefs = new Map();
+const qualitySel = document.getElementById('quality');
+const curveInfo = document.getElementById('curve-info');
+
+function sliderEnabled(k) {
+  if (k === 'part') return state.preset === 'curtain' || state.preset === 'scurl';
+  if (k === 'drift') return state.preset === 'side';
+  if (k === 'count' || k === 'jitter') return state.preset === 'choppy';
+  if (k === 'curl') return state.segments >= 3;
+  return true;
+}
+
+function buildUI() {
+  const presetsHost = document.getElementById('presets');
+  for (const [key, P] of Object.entries(PRESETS)) {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.type = 'button';
+    b.innerHTML = `${P.label}<small>${3 * P.patch.segments + 1}т</small>`;
+    b.addEventListener('click', () => applyPreset(key));
+    presetsHost.appendChild(b); chipRefs.set(key, b);
+  }
+  const segHost = document.getElementById('segbar');
+  for (let n = 1; n <= 3; n++) {
+    const b = document.createElement('button');
+    b.className = 'segbtn'; b.type = 'button';
+    b.innerHTML = `<b>${n}</b><small>${3*n+1} ${plural(3*n+1,'точка','точки','точек')}</small>`;
+    b.title = `${n} ${plural(n,'сегмент','сегмента','сегментов')} Безье`;
+    b.addEventListener('click', () => setSegments(n));
+    segHost.appendChild(b); segRefs.set(n, b);
+  }
+  const groupHost = { curve:'sl-curve', shape:'sl-shape', head:'sl-head', style:'sl-style' };
+  for (const cfg of SLIDERS) {
+    const row = document.createElement('div'); row.className = 'slider';
+    const label = document.createElement('label'); label.textContent = cfg.label; label.htmlFor = 'in-' + cfg.k;
+    const out = document.createElement('output'); out.id = 'out-' + cfg.k;
+    const input = document.createElement('input');
+    input.type = 'range'; input.id = 'in-' + cfg.k;
+    input.min = cfg.min; input.max = cfg.max; input.step = cfg.step;
+    const fmt = cfg.fmt || ((v) => v.toFixed(2));
+    input.addEventListener('input', () => {
+      if (!gestureBefore) gestureBefore = snapshot();
+      const v = Number(input.value);
+      out.textContent = fmt(v);
+      setParam(cfg.k, v);
+    });
+    input.addEventListener('change', () => {
+      if (gestureBefore) { commit(gestureBefore); gestureBefore = null; }
+    });
+    row.append(label, out, input);
+    document.getElementById(groupHost[cfg.g]).appendChild(row);
+    sliderRefs.set(cfg.k, { row, input, out, fmt });
+  }
+  for (const cfg of TOGGLES) {
+    const lab = document.createElement('label'); lab.className = 'switch';
+    const input = document.createElement('input'); input.type = 'checkbox';
+    const track = document.createElement('span'); track.className = 'track';
+    const knob = document.createElement('span'); knob.className = 'knob';
+    track.appendChild(knob);
+    const txt = document.createElement('span'); txt.textContent = cfg.label;
+    input.addEventListener('change', () => {
+      pushHistory();
+      state[cfg.k] = input.checked;
+      if (cfg.k === 'sideLocks' || cfg.k === 'backHair') hairDirty = true;
+      applyStyle();
+    });
+    lab.append(input, track, txt);
+    document.getElementById(cfg.group).appendChild(lab);
+    toggleRefs.set(cfg.k, input);
+  }
+  const colHost = document.getElementById('colors');
+  for (const cfg of COLOR_FIELDS) {
+    const row = document.createElement('div'); row.className = 'colorrow';
+    const lab = document.createElement('label'); lab.textContent = cfg.label; lab.htmlFor = 'in-' + cfg.k;
+    const input = document.createElement('input'); input.type = 'color'; input.id = 'in-' + cfg.k;
+    input.addEventListener('input', () => {
+      if (!gestureBefore) gestureBefore = snapshot();
+      setParam(cfg.k, input.value);
+    });
+    input.addEventListener('change', () => {
+      if (gestureBefore) { commit(gestureBefore); gestureBefore = null; }
+    });
+    row.append(lab, input); colHost.appendChild(row);
+    colorRefs.set(cfg.k, input);
+  }
+  qualitySel.addEventListener('change', () => {
+    pushHistory();
+    state.quality = qualitySel.value;
+    applyQuality();
+  });
+}
+
+function syncUI() {
+  for (const cfg of SLIDERS) {
+    const r = sliderRefs.get(cfg.k);
+    r.input.value = state[cfg.k];
+    r.out.textContent = r.fmt(state[cfg.k]);
+    const en = sliderEnabled(cfg.k);
+    r.row.classList.toggle('off', !en);
+    r.input.disabled = !en;
+  }
+  for (const [k, input] of toggleRefs) input.checked = state[k];
+  for (const [k, input] of colorRefs) input.value = state[k];
+  qualitySel.value = state.quality;
+  for (const [key, b] of chipRefs) {
+    const on = state.preset === key;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  for (const [n, b] of segRefs) {
+    const on = state.segments === n;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  }
+  const n = state.segments, pts = 3*n+1;
+  curveInfo.textContent = `${n} ${plural(n,'сегмент','сегмента','сегментов')} · ${pts} ${plural(pts,'точка','точки','точек')} · стыки G1`;
+  updateHistoryUI();
+}
+
+function applyPreset(key) {
+  pushHistory();
+  Object.assign(state, PRESETS[key].patch);
+  state.preset = key;
+  syncUI(); hairDirty = true; dirty = true;
+  const pts = 3 * state.segments + 1;
+  toast(`Причёска «${PRESETS[key].label}» · ${pts} ${plural(pts,'точка','точки','точек')} Безье`, 'info');
+}
+function setSegments(n) {
+  if (state.segments === n) return;
+  pushHistory();
+  state.segments = n;
+  syncUI(); hairDirty = true; dirty = true;
+}
+
+/* ============================================================
+ * 9. ЖЕСТЫ — трекбол с инерцией
  * ============================================================ */
 const el = renderer.domElement;
-const pointers = new Map();       // pointerId → локальные координаты
-let gesture = null;               // { mode: 'rotate'|'pan'|'pinch', lastX, lastY, moved }
-let pinch = null;                 // { dist, cx, cy }
-let lastWheelT = 0;
+const pointers = new Map();
+let gesture = null, pinch = null, lastWheelT = 0;
 
 function localXY(e) {
   const r = el.getBoundingClientRect();
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
-
-// Центр трекбола — проекция позиции группы на экран (группа на z=0, глубина = DIST)
 function ballVector(x, y) {
   const w = el.clientWidth, h = el.clientHeight;
   const s = h * camera.zoom / visibleH;
-  const cx = w / 2 + head.position.x * s;
-  const cy = h / 2 - head.position.y * s;
+  const cx = w / 2 + head.position.x * s, cy = h / 2 - head.position.y * s;
   const r = 0.45 * Math.min(w, h);
   const vx = (x - cx) / r, vy = -(y - cy) / r;
-  const d2 = vx * vx + vy * vy;
-  if (d2 > 1) { const d = Math.sqrt(d2); return new THREE.Vector3(vx / d, vy / d, 0); }
+  const d2 = vx*vx + vy*vy;
+  if (d2 > 1) { const d = Math.sqrt(d2); return new THREE.Vector3(vx/d, vy/d, 0); }
   return new THREE.Vector3(vx, vy, Math.sqrt(1 - d2));
 }
-
 function panBy(dx, dy) {
   const k = visibleH / camera.zoom / el.clientHeight;
   head.position.x += dx * k;
   head.position.y -= dy * k;
   requestRender();
 }
-
-// mx, my — курсор относительно центра вьюпорта, в пикселях
 function zoomAt(mx, my, factor) {
   const next = clampZoom(camera.zoom * factor);
   const f = next / camera.zoom;
   if (f === 1) return;
   camera.zoom = next;
   camera.updateProjectionMatrix();
-  panBy(mx * (1 - f), my * (1 - f)); // точка под курсором остаётся на месте
+  panBy(mx * (1 - f), my * (1 - f));
 }
-
 function markMoved() {
   if (gesture && !gesture.moved) { pushHistory(); gesture.moved = true; }
 }
@@ -640,6 +1161,7 @@ el.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   const { x, y } = localXY(e);
   if (fitMode) { if (e.button === 0) fitClick(x, y); return; }
+  spin = null; spinVel = null;
   pointers.set(e.pointerId, { x, y });
   try { el.setPointerCapture(e.pointerId); } catch {}
   if (pointers.size === 1) {
@@ -648,44 +1170,54 @@ el.addEventListener('pointerdown', (e) => {
     pinch = null;
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
     if (gesture) gesture.mode = 'pinch';
+    spinVel = null;
   }
 });
 
 el.addEventListener('pointermove', (e) => {
-  if (!pointers.has(e.pointerId)) return; // неизвестный id — игнорируем
+  if (!pointers.has(e.pointerId)) return;
   const { x, y } = localXY(e);
   pointers.set(e.pointerId, { x, y });
 
   if (pointers.size >= 2 && pinch) {
     const [a, b] = [...pointers.values()];
-    const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const dist = Math.hypot(a.x-b.x, a.y-b.y);
+    const cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
     const dx = cx - pinch.cx, dy = cy - pinch.cy;
     const ratio = (dist > 1e-6 && pinch.dist > 1e-6) ? dist / pinch.dist : 1;
     if (dx || dy || ratio !== 1) {
       markMoved();
       if (dx || dy) panBy(dx, dy);
-      if (ratio !== 1) zoomAt(cx - el.clientWidth / 2, cy - el.clientHeight / 2, ratio);
+      if (ratio !== 1) zoomAt(cx - el.clientWidth/2, cy - el.clientHeight/2, ratio);
       requestRender();
     }
     pinch = { dist, cx, cy };
     return;
   }
-
   if (!gesture) return;
   const dx = x - gesture.lastX, dy = y - gesture.lastY;
-  if (!dx && !dy) return; // клик без движения — не вращаем и не пишем историю
+  if (!dx && !dy) return;
   markMoved();
   if (gesture.mode === 'pan') {
     panBy(dx, dy);
-  } else {
+  } else if (gesture.mode === 'rotate') {
     const a = ballVector(gesture.lastX, gesture.lastY);
     const b = ballVector(x, y);
     const q = new THREE.Quaternion().setFromUnitVectors(a, b);
     if ([q.x, q.y, q.z, q.w].every(Number.isFinite)) {
-      head.quaternion.premultiply(q).normalize(); // вращение в экранных осях
+      head.quaternion.premultiply(q).normalize();
+      const nowT = performance.now();
+      const dtm = Math.min(.05, Math.max(.008, (nowT - lastMoveT) / 1000));
+      lastMoveT = nowT;
+      const s = Math.sqrt(Math.max(0, 1 - q.w*q.w));
+      if (s > 1e-6) {
+        const ang = 2 * Math.atan2(s, q.w);
+        const axis = new THREE.Vector3(q.x/s, q.y/s, q.z/s);
+        const inst = ang / dtm;
+        spinVel = { axis, speed: spinVel ? spinVel.speed*.5 + inst*.5 : inst };
+      }
     }
     requestRender();
   }
@@ -697,14 +1229,17 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   try { el.releasePointerCapture(e.pointerId); } catch {}
   if (pointers.size === 1) {
-    const [p] = [...pointers.values()]; // остался один палец → rotate с его точки
+    const [p] = [...pointers.values()];
     gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false };
-    pinch = null;
+    pinch = null; spinVel = null;
   } else if (pointers.size >= 2) {
     const [a, b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
   } else {
-    gesture = null; pinch = null;
+    if (gesture && gesture.mode === 'rotate' && gesture.moved && spinVel && performance.now() - lastMoveT < 90) {
+      spin = { axis: spinVel.axis.clone(), speed: Math.min(3, spinVel.speed) };
+    }
+    gesture = null; pinch = null; spinVel = null;
   }
 }
 el.addEventListener('pointerup', endPointer);
@@ -713,26 +1248,31 @@ el.addEventListener('pointercancel', endPointer);
 el.addEventListener('wheel', (e) => {
   e.preventDefault();
   const now = performance.now();
-  if (now - lastWheelT > 500) pushHistory(); // новый «жест» колеса
+  if (now - lastWheelT > 500) pushHistory();
   lastWheelT = now;
   let dy = e.deltaY;
   if (e.deltaMode === 1) dy *= 16;
   else if (e.deltaMode === 2) dy *= el.clientHeight;
   const { x, y } = localXY(e);
-  zoomAt(x - el.clientWidth / 2, y - el.clientHeight / 2, Math.exp(-dy * 0.0015));
+  zoomAt(x - el.clientWidth/2, y - el.clientHeight/2, Math.exp(-dy * 0.0015));
 }, { passive: false });
 
 window.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
-  else if (e.key === 'Escape' && fitMode) setFitMode(false);
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+    e.preventDefault();
+    if (e.shiftKey) redo(); else undo();
+  } else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
+    e.preventDefault(); redo();
+  } else if (e.key === 'Escape' && fitMode) setFitMode(false);
 });
 
 /* ============================================================
- * 9. ПРЕСЕТЫ РАКУРСОВ + ПЕРЕКЛЮЧАТЕЛЬ ПАНЕЛИ
+ * 10. РАКУРСЫ, ПАНЕЛЬ
  * ============================================================ */
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 function setYaw(deg) {
   pushHistory();
+  spin = null;
   head.quaternion.setFromAxisAngle(AXIS_Y, deg * DEG);
   requestRender();
 }
@@ -745,6 +1285,7 @@ document.getElementById('view-profile').addEventListener('click', () => toggleYa
 document.getElementById('view-34').addEventListener('click', () => toggleYaw(45, -45));
 document.getElementById('view-reset').addEventListener('click', () => {
   pushHistory();
+  spin = null;
   head.quaternion.identity();
   head.position.set(0, 0.18, 0);
   camera.zoom = 1;
@@ -752,8 +1293,6 @@ document.getElementById('view-reset').addEventListener('click', () => {
   requestRender();
 });
 
-// FIX: панель можно полностью убрать — голова занимает весь экран.
-// ResizeObserver на #gl сам пересчитает размер и FOV при смене раскладки.
 const appEl = document.querySelector('.app');
 const panelToggle = document.getElementById('panel-toggle');
 panelToggle.addEventListener('click', () => {
@@ -763,16 +1302,16 @@ panelToggle.addEventListener('click', () => {
 });
 
 /* ============================================================
- * 10. ПОДГОНКА ПО 3 ТОЧКАМ (Левенберг–Марквардт)
+ * 11. ПОДГОНКА ПО 3 ТОЧКАМ (Левенберг–Марквардт)
  * ============================================================ */
 let fitMode = false, fitClicks = [], fitDots = [], fitSolutions = [], fitIndex = 0;
 const fitBtn = document.getElementById('fit-toggle');
 const fitNextBtn = document.getElementById('fit-next');
 const fitStatus = document.getElementById('fit-status');
 const stageEl = document.querySelector('.stage');
-const DEFAULT_HINT = 'ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.';
+const DEFAULT_HINT = 'ЛКМ — вращение (с инерцией) · ПКМ/Shift — сдвиг · колесо — зум · Ctrl+Z — отмена · Ctrl+Shift+Z — вернуть.';
+fitStatus.textContent = DEFAULT_HINT;
 
-// Ландмарки в локальных координатах группы: уголки глаз + кончик подбородка
 function fitLandmarks() {
   const ball = makeBall(state);
   const zEye = state.eye * ball.r0;
@@ -781,17 +1320,16 @@ function fitLandmarks() {
   const half = ball.width * rho;
   const A = 0.55;
   const eye = (t) => v3(ball.stretch(half * Math.cos(t), rho * Math.sin(t), zu));
-  return [eye(-Math.PI / 2 - A), eye(-Math.PI / 2 + A), v3(ball.stretch(0, 0, -1))];
+  return [eye(-Math.PI/2 - A), eye(-Math.PI/2 + A), v3(ball.stretch(0, 0, -1))];
 }
 function updateMarkers() {
   const L = fitLandmarks();
   markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; });
 }
-
 function clearFitDots() { fitDots.forEach((d) => d.remove()); fitDots = []; }
-
 function setFitMode(on) {
   fitMode = on;
+  spin = null;
   fitBtn.classList.toggle('active', on);
   el.classList.toggle('fit-cursor', on);
   clearFitDots(); fitClicks = [];
@@ -802,7 +1340,6 @@ function setFitMode(on) {
     : DEFAULT_HINT;
   requestRender();
 }
-
 function fitClick(x, y) {
   fitClicks.push({ x, y });
   const d = document.createElement('div');
@@ -825,7 +1362,6 @@ function fitClick(x, y) {
   fitStatus.textContent = `Ракурс подобран (вариантов: ${sols.length}).` +
     (sols.length > 1 ? ' «Другой ракурс» — переключить.' : '');
 }
-
 fitBtn.addEventListener('click', () => setFitMode(!fitMode));
 fitNextBtn.addEventListener('click', () => {
   if (fitSolutions.length < 2) return;
@@ -834,10 +1370,9 @@ fitNextBtn.addEventListener('click', () => {
   setView(fitSolutions[fitIndex]);
 });
 
-// 6 параметров: вектор поворота (3), px, py, log(zoom). LM с численным якобианом.
 function solvePose(targets) {
   const L = fitLandmarks();
-  const w = el.clientWidth, h = el.clientHeight, cx0 = w / 2, cy0 = h / 2, vh = visibleH;
+  const w = el.clientWidth, h = el.clientHeight, cx0 = w/2, cy0 = h/2, vh = visibleH;
   const LZMIN = Math.log(ZMIN), LZMAX = Math.log(ZMAX);
   const q = new THREE.Quaternion(), ax = new THREE.Vector3(), v = new THREE.Vector3();
   const proj = new Float64Array(6);
@@ -847,9 +1382,8 @@ function solvePose(targets) {
   const rotvecToQ = (p, out) => {
     const a = Math.hypot(p[0], p[1], p[2]);
     if (a < 1e-12) out.identity();
-    else out.setFromAxisAngle(ax.set(p[0] / a, p[1] / a, p[2] / a), a);
+    else out.setFromAxisAngle(ax.set(p[0]/a, p[1]/a, p[2]/a), a);
   };
-
   function project(p) {
     rotvecToQ(p, q);
     const zoom = clampZoom(Math.exp(p[5]));
@@ -857,31 +1391,31 @@ function solvePose(targets) {
     for (let i = 0; i < 3; i++) {
       v.copy(L[i]).applyQuaternion(q);
       const d = Math.max(0.25, DIST - v.z);
-      proj[2 * i]     = cx0 + (v.x + p[3]) * K / d;
-      proj[2 * i + 1] = cy0 - (v.y + p[4]) * K / d;
+      proj[2*i]   = cx0 + (v.x + p[3]) * K / d;
+      proj[2*i+1] = cy0 - (v.y + p[4]) * K / d;
     }
   }
   function resid(p, perm, out) {
     project(p);
     for (let i = 0; i < 3; i++) {
       const t = targets[perm[i]];
-      out[2 * i]     = (proj[2 * i] - t.x) / h;
-      out[2 * i + 1] = (proj[2 * i + 1] - t.y) / h;
+      out[2*i]   = (proj[2*i] - t.x) / h;
+      out[2*i+1] = (proj[2*i+1] - t.y) / h;
     }
   }
   function cost(p, perm) {
     resid(p, perm, r2);
-    let c = 0; for (const x of r2) c += x * x;
+    let c = 0; for (const x of r2) c += x*x;
     return c;
   }
-  function solve6(A, b) { // Гаусс с выбором ведущего элемента
+  function solve6(A, b) {
     const M = A.map((row, i) => [...row, b[i]]);
     for (let c = 0; c < 6; c++) {
       let piv = c;
-      for (let i = c + 1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
+      for (let i = c+1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
       if (Math.abs(M[piv][c]) < 1e-14) return null;
       [M[c], M[piv]] = [M[piv], M[c]];
-      for (let i = c + 1; i < 6; i++) {
+      for (let i = c+1; i < 6; i++) {
         const f = M[i][c] / M[c][c];
         for (let j = c; j < 7; j++) M[i][j] -= f * M[c][j];
       }
@@ -889,13 +1423,12 @@ function solvePose(targets) {
     const x = new Array(6).fill(0);
     for (let i = 5; i >= 0; i--) {
       let s = M[i][6];
-      for (let j = i + 1; j < 6; j++) s -= M[i][j] * x[j];
+      for (let j = i+1; j < 6; j++) s -= M[i][j] * x[j];
       x[i] = s / M[i][i];
     }
     return x;
   }
 
-  // Начальное приближение: зум из расстояния между глазами, сдвиг — к центроиду кликов
   const tcx = (targets[0].x + targets[1].x + targets[2].x) / 3;
   const tcy = (targets[0].y + targets[1].y + targets[2].y) / 3;
   const eyeDistT = Math.hypot(targets[0].x - targets[1].x, targets[0].y - targets[1].y);
@@ -905,9 +1438,9 @@ function solvePose(targets) {
   const py0 = -(tcy - cy0) * vh / (h * z0);
 
   const sols = [];
-  const perms = [[0, 1, 2], [1, 0, 2]]; // оба варианта сопоставления глаз
+  const perms = [[0,1,2], [1,0,2]];
   const yaws = [-60, -30, 0, 30, 60], pitches = [-25, 0, 25];
-  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+  const X = new THREE.Vector3(1,0,0), Y = new THREE.Vector3(0,1,0);
   const qy = new THREE.Quaternion(), qp = new THREE.Quaternion(), q0 = new THREE.Quaternion();
 
   for (const perm of perms) for (const yaw of yaws) for (const pitch of pitches) {
@@ -915,8 +1448,8 @@ function solvePose(targets) {
     qp.setFromAxisAngle(X, pitch * DEG);
     q0.copy(qy).multiply(qp);
     const ang = 2 * Math.acos(Math.min(1, Math.max(-1, q0.w)));
-    const s = Math.sqrt(Math.max(0, 1 - q0.w * q0.w));
-    const rv = s < 1e-8 ? [0, 0, 0] : [q0.x / s * ang, q0.y / s * ang, q0.z / s * ang];
+    const s = Math.sqrt(Math.max(0, 1 - q0.w*q0.w));
+    const rv = s < 1e-8 ? [0,0,0] : [q0.x/s*ang, q0.y/s*ang, q0.z/s*ang];
     let p = [rv[0], rv[1], rv[2], px0, py0, Math.log(z0)];
     let lam = 1e-3, c = cost(p, perm);
 
@@ -930,17 +1463,17 @@ function solvePose(targets) {
         p[j] = old + eps; resid(p, perm, rp);
         p[j] = old - eps; resid(p, perm, rm);
         p[j] = old;
-        for (let i = 0; i < 6; i++) J[i][j] = (rp[i] - rm[i]) / (2 * eps);
+        for (let i = 0; i < 6; i++) J[i][j] = (rp[i] - rm[i]) / (2*eps);
       }
       const A = [...Array(6)].map(() => new Array(6).fill(0));
       const g = new Array(6).fill(0);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
-        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * J[k][j];
-        A[i][j] = s;
+        let s2 = 0; for (let k = 0; k < 6; k++) s2 += J[k][i] * J[k][j];
+        A[i][j] = s2;
       }
       for (let i = 0; i < 6; i++) {
-        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * r[k];
-        g[i] = -s;
+        let s2 = 0; for (let k = 0; k < 6; k++) s2 += J[k][i] * r[k];
+        g[i] = -s2;
       }
       let accepted = false;
       for (let t = 0; t < 10; t++) {
@@ -953,38 +1486,188 @@ function solvePose(targets) {
         pn[3] = Math.min(4, Math.max(-4, pn[3]));
         pn[4] = Math.min(4, Math.max(-4, pn[4]));
         const cn = cost(pn, perm);
-        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam / 3); accepted = true; break; }
+        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam/3); accepted = true; break; }
         lam *= 10;
       }
       if (!accepted) break;
     }
-
-    const rms = Math.sqrt(c / 3) * h; // ошибка репроекции в пикселях
+    const rms = Math.sqrt(c/3) * h;
     if (rms > Math.max(2.5, h * 0.004)) continue;
     rotvecToQ(p, q);
-    v.set(0, 0, 1).applyQuaternion(q); // направление «лица» после поворота
-    if (v.z < -0.05) continue;         // отсеиваем «лицом от камеры»
+    v.set(0, 0, 1).applyQuaternion(q);
+    if (v.z < -0.05) continue;
     const zoom = clampZoom(Math.exp(p[5]));
     const cand = { view: { q: [q.x, q.y, q.z, q.w], pos: [p[3], p[4]], zoom }, cost: c, quat: q.clone() };
     let dup = false;
-    for (const s of sols) {
-      if (s.quat.angleTo(cand.quat) < 8 * DEG && Math.abs(Math.log(s.view.zoom / zoom)) < 0.2) {
-        if (cand.cost < s.cost) { s.view = cand.view; s.cost = cand.cost; s.quat = cand.quat; }
+    for (const s3 of sols) {
+      if (s3.quat.angleTo(cand.quat) < 8*DEG && Math.abs(Math.log(s3.view.zoom / zoom)) < 0.2) {
+        if (cand.cost < s3.cost) { s3.view = cand.view; s3.cost = cand.cost; s3.quat = cand.quat; }
         dup = true; break;
       }
     }
     if (!dup) sols.push(cand);
   }
   sols.sort((a, b) => a.cost - b.cost);
-  return sols.slice(0, 6).map((s) => s.view);
+  return sols.slice(0, 6).map((s3) => s3.view);
 }
 
 /* ============================================================
- * 11. СТАРТ
+ * 12. ДЕЙСТВИЯ: СЛУЧАЙНО / СБРОС / ЭКСПОРТ / ИМПОРТ
  * ============================================================ */
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function toast(msg, kind = 'ok') {
+  toastEl.textContent = msg;
+  toastEl.dataset.kind = kind;
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+}
+
+const HAIR_COLORS = ['#c0aee8', '#f7a8c4', '#8fd8c8', '#6b7fd4', '#f2c98a', '#e8e3f2'];
+function randomize() {
+  pushHistory();
+  const r = Math.random;
+  state.length = +(0.5 + r()*0.9).toFixed(2);
+  state.volume = +(0.05 + r()*0.22).toFixed(2);
+  state.arc    = +(0.35 + r()*0.7).toFixed(2);
+  state.lift   = +(r()*0.3).toFixed(2);
+  state.tip    = +(r()*0.25).toFixed(2);
+  state.flick  = +(r()*0.55).toFixed(2);
+  state.curl   = +(r()*0.7).toFixed(2);
+  state.part   = +(r()).toFixed(2);
+  state.drift  = +(0.2 + r()*0.8).toFixed(2);
+  state.spread = +(r()*0.35).toFixed(2);
+  state.count  = 3 + Math.floor(r()*7);
+  state.jitter = +(r()).toFixed(2);
+  state.seed   = (r()*1e9) | 0;
+  state.hairColor = HAIR_COLORS[Math.floor(r()*HAIR_COLORS.length)];
+  syncUI(); applyStyle(); hairDirty = true; dirty = true;
+  toast('Случайная причёска ✦', 'info');
+}
+function resetParams() {
+  pushHistory();
+  const seed = state.seed;
+  Object.assign(state, JSON.parse(JSON.stringify(DEFAULTS)));
+  state.seed = seed;
+  syncUI(); applyQuality(); applyStyle();
+  headDirty = hairDirty = true; dirty = true;
+  toast('Параметры сброшены к исходным');
+}
+function exportPNG() {
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  const a = document.createElement('a');
+  a.href = url; a.download = 'hanae-hairstyle.png'; a.click();
+  toast('PNG сохранён · фон прозрачный');
+}
+function exportJSON() {
+  const data = JSON.stringify({ app: 'hanae-hair', version: 8, params: state, view: getView() }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'hanae-hairstyle.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast('JSON сохранён · параметры + ракурс');
+}
+async function importJSON(file) {
+  try {
+    const obj = JSON.parse(await file.text());
+    const p = obj?.params;
+    if (!p || typeof p !== 'object') throw new Error('bad');
+    pushHistory();
+    for (const k of Object.keys(DEFAULTS)) {
+      if (!(k in p)) continue;
+      const v = p[k], d = DEFAULTS[k];
+      if (typeof d === 'number' && Number.isFinite(v)) {
+        const [a, b] = RANGES[k] ?? [-1e9, 1e9];
+        state[k] = clampNum(v, a, b);
+      } else if (typeof d === 'boolean' && typeof v === 'boolean') {
+        state[k] = v;
+      } else if (typeof d === 'string' && typeof v === 'string') {
+        if (k === 'preset' && PRESETS[v]) state[k] = v;
+        else if (k === 'quality' && QUALITY[v]) state[k] = v;
+        else if (/Color$/.test(k) && /^#[0-9a-fA-F]{6}$/.test(v)) state[k] = v;
+      }
+    }
+    state.segments = Math.round(clampNum(state.segments, 1, 3));
+    state.count = Math.round(clampNum(state.count, 3, 9));
+    state.seed = Math.round(state.seed);
+    spin = null;
+    syncUI(); applyQuality(); applyStyle();
+    headDirty = hairDirty = true; dirty = true;
+    if (obj.view) setView(obj.view);
+    toast('Причёска импортирована ✓');
+  } catch {
+    toast('Не удалось прочитать файл — нужен JSON из этого редактора', 'err');
+  }
+}
+
+document.getElementById('undo-btn').addEventListener('click', undo);
+document.getElementById('redo-btn').addEventListener('click', redo);
+document.getElementById('rand-btn').addEventListener('click', randomize);
+document.getElementById('reset-btn').addEventListener('click', resetParams);
+document.getElementById('png-btn').addEventListener('click', exportPNG);
+document.getElementById('json-btn').addEventListener('click', exportJSON);
+const importFile = document.getElementById('import-file');
+document.getElementById('import-btn').addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => {
+  if (importFile.files?.[0]) importJSON(importFile.files[0]);
+  importFile.value = '';
+});
+
+/* ============================================================
+ * 13. ГЛАВНЫЙ ЦИКЛ
+ * ============================================================ */
+const statsEl = document.getElementById('stats');
+const qSpin = new THREE.Quaternion();
+let lastT = performance.now(), statT = lastT, renderedFrames = 0;
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const dt = Math.min(.05, (now - lastT) / 1000) || .016;
+  lastT = now;
+  let anim = false;
+  if (spin) {
+    qSpin.setFromAxisAngle(spin.axis, spin.speed * dt);
+    head.quaternion.premultiply(qSpin).normalize();
+    spin.speed *= Math.exp(-4.2 * dt);
+    if (spin.speed < .02) spin = null;
+    anim = true;
+  }
+  if (state.particles) {
+    updateParticles(now * .001);
+    const k = 1 + .03 * Math.sin(now * .0006);
+    halo.scale.set(5.2 * k, 5.2 * k, 1);
+    anim = true;
+  }
+  if (headDirty) { headDirty = false; rebuildHead(); anim = true; }
+  if (hairDirty) { hairDirty = false; rebuildHair(); anim = true; }
+  if (dirty || anim) {
+    renderer.render(scene, camera);
+    dirty = false;
+    renderedFrames++;
+  }
+  if (now - statT > 500) {
+    const fps = Math.round(renderedFrames * 1000 / (now - statT));
+    const tris = renderer.info.render.triangles;
+    statsEl.textContent = `${strandCount} ${plural(strandCount,'прядь','пряди','прядей')} · ${(tris/1000).toFixed(1)}k △ · ${fps > 0 ? fps + ' fps' : 'эко'}`;
+    renderedFrames = 0; statT = now;
+  }
+}
+
+/* ============================================================
+ * 14. СТАРТ
+ * ============================================================ */
+buildUI();
+syncUI();
+applyQuality();
+applyStyle();
+headDirty = hairDirty = true;
 resize();
-rebuild();
-requestRender();
+requestAnimationFrame(tick);
+setTimeout(() => toast('Шторка · 2 сегмента · 7 точек Безье — точки видны в сцене', 'info'), 700);
+window.__HANAE_OK = true;
 </script>
 </body>
 </html>
