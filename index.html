@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + прямая чёлка v7.2</title>
+<title>Голова + чёлка v7.3 (Арочный срез)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
@@ -80,12 +80,13 @@
     <div class="slider"><label for="hair_bangs_arc">Дуга по лбу</label><output id="hair_bangs_arc-val"></output><input type="range" id="hair_bangs_arc" min="0.2" max="1.2" step="0.01"></div>
     <div class="slider"><label for="hair_bangs_spread">Доп. разлёт (середина)</label><output id="hair_bangs_spread-val"></output><input type="range" id="hair_bangs_spread" min="0" max="0.6" step="0.01"></div>
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
-    
-    <!-- ОБНОВЛЕНО: Новые параметры для прямой чёлки -->
     <div class="slider"><label for="hair_tip_shape">Форма среза</label><output id="hair_tip_shape-val"></output><input type="range" id="hair_tip_shape" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
+    
+    <!-- НОВЫЙ ПАРАМЕТР: Изгиб среза -->
+    <div class="slider"><label for="hair_tip_curve">Изгиб среза (арка)</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
 
-    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>«Форма среза»: 0=острый, 1=прямой.<br>«Ширина среза»: &gt;1 = расширение к низу (трапеция).</p>
+    <p class="hint">«Изгиб среза»: &lt;0 = арка вверх (улыбка), &gt;0 = арка вниз (грустная).<br>Комбинируйте с «Формой среза» ≈ 0.8–1.0 для лучшего эффекта.</p>
   </aside>
 </div>
 <script type="module">
@@ -234,7 +235,6 @@ function buildGuides(p, ball, add) {
     return [x, y, z];
   };
 
-  // ① Профиль
   {
     const pts = [];
     for (let i = 0; i < 128; i++) {
@@ -273,7 +273,6 @@ function buildGuides(p, ball, add) {
     for (const part of parts) add('5', 'blue', part.pts, part.closed);
   }
 
-  // ③ Боковой срез
   for (const sx of [1, -1]) {
     const x = sx * xPlane;
     const circle = [];
@@ -285,7 +284,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.2: поддержка прямого среза и трапеции
+ * 3. ЧЁЛКА — v7.3: Арочный срез
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -294,10 +293,13 @@ function buildBangs(p, ball) {
   const vol = p.hair_volume;
   const spread = p.hair_bangs_spread;
   const lift = Math.max(0.01, p.hair_lift);
+  const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
+  const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
   
-  // НОВЫЕ ПАРАМЕТРЫ
-  const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape)); // 0=острый, 1=прямой
-  const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width)); // ширина на конце
+  // НОВЫЙ ПАРАМЕТР: кривизна среза
+  // Отрицательное значение = центр выше краёв (улыбка/арка вверх)
+  // Положительное значение = центр ниже краёв (грустная/арка вниз)
+  const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -309,13 +311,10 @@ function buildBangs(p, ball) {
   const r3 = Math.sqrt(Math.max(0, 1 - z3 * z3));
   const c3 = { y: -(r3 + 0.12 + vol * 1.0), z: z3 };
 
-  // ОБНОВЛЁННАЯ ФУНКЦИЯ ШИРИНЫ
   const widthProfile = (t) => {
     const s = Math.sin(Math.PI * t);
     const base = Math.pow(Math.max(0, s), 0.85);
-    // Для прямой чёлки: линейный рост до tipWidth
     const straight = t * tipWidth;
-    // Интерполяция между каплевидной и прямой формой
     return (1 - tipShape) * base + tipShape * straight;
   };
 
@@ -323,7 +322,7 @@ function buildBangs(p, ball) {
   const grid = [];
 
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1;
+    const s = (i / NS) * 2 - 1; // -1..1 (слева направо)
     const row = [];
     for (let j = 0; j <= NT; j++) {
       const t = j / NT;
@@ -347,7 +346,15 @@ function buildBangs(p, ball) {
 
       const xu = -yc * Math.sin(theta);
       const yu =  yc * Math.cos(theta);
-      const zu =  zc;
+      let zu =  zc;
+
+      // === ИЗГИБ СРЕЗА ===
+      // Применяем параболическое смещение по Z только к кончику (t ≈ 1)
+      // s*s даёт параболу: 0 в центре, 1 на краях
+      // tipCurve < 0 → центр выше (zc уменьшается в центре) → улыбка
+      // tipCurve > 0 → центр ниже (zc увеличивается в центре) → грустная
+      const curveFactor = t * t; // плавно нарастает к кончику
+      zu += tipCurve * curveFactor * (s * s);
 
       const x = width * xu;
       const y = ball.sy(yu) * yu;
@@ -376,10 +383,8 @@ function buildBangs(p, ball) {
   surface.setIndex(idx);
   surface.computeVertexNormals();
 
-  // Исправление нормалей на краях
   const nAttr = surface.getAttribute('normal');
   const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  // Для прямого среза нормаль должна смотреть вниз-вперёд
   const tangentBot = tipShape > 0.5 
     ? new THREE.Vector3(0, -0.7, 0.7).normalize() 
     : new THREE.Vector3(0, -1, 0).normalize();
@@ -556,7 +561,7 @@ function resize() {
 new ResizeObserver(resize).observe(glHost);
 
 /* ============================================================
- * 7. СОСТОЯНИЕ (ОБНОВЛЕНО)
+ * 7. СОСТОЯНИЕ
  * ============================================================ */
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1,
@@ -564,9 +569,9 @@ const state = {
   hair_length: 0.7, hair_volume: 0.1,
   hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
   hair_lift: 0.15,
-  // Новые значения по умолчанию для прямой чёлки
-  hair_tip_shape: 0.9,   // Почти прямой срез
-  hair_tip_width: 1.2,   // Небольшое расширение к низу
+  hair_tip_shape: 0.9,
+  hair_tip_width: 1.2,
+  hair_tip_curve: -0.15, // По умолчанию лёгкая арка вверх (улыбка)
 };
 
 function rebuild() {
@@ -599,9 +604,9 @@ bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
 bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
 bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
 bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
-// Привязка новых ползунков
 bindSlider('hair_tip_shape', 'hair_tip_shape', (v) => v.toFixed(2));
 bindSlider('hair_tip_width', 'hair_tip_width', (v) => v.toFixed(2));
+bindSlider('hair_tip_curve', 'hair_tip_curve', (v) => v.toFixed(2));
 
 /* ============================================================
  * 8. ЖЕСТЫ
