@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.6 (Исправленный изгиб)</title>
+<title>Голова + чёлка v7.7 (Пресеты + оптимизация)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -66,6 +66,15 @@
   .drop-cover { position: absolute; inset: 22px; border: 2px dashed var(--accent); border-radius: 18px;
                 background: rgba(255,247,250,0.7); display: grid; place-items: center; font: 700 22px system-ui;
                 pointer-events: none; z-index: 10; }
+
+  /* Пресеты */
+  .preset-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .preset-item { display: flex; align-items: center; gap: 6px; }
+  .preset-item .btn { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preset-empty { font-size: 12px; color: var(--ink-2); padding: 6px 0; }
+  .preset-name { width: 100%; padding: 7px 10px; border-radius: 8px; border: var(--edge-w) solid var(--edge);
+                 background: var(--surface); font-size: 12px; margin-bottom: 8px; }
+  .preset-name:focus { outline: none; border-color: var(--accent); }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
@@ -112,6 +121,15 @@
       <button class="btn" id="fit-next" disabled>Другой ракурс</button>
     </div>
     <p class="hint" id="fit-status">ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.</p>
+
+    <h3>Пресеты волос</h3>
+    <input type="text" class="preset-name" id="preset-name" placeholder="Название пресета" maxlength="40">
+    <div class="btnrow">
+      <button class="btn" id="preset-save">Сохранить</button>
+      <button class="btn" id="preset-update" disabled>Обновить</button>
+      <button class="btn" id="preset-delete" disabled>Удалить</button>
+    </div>
+    <div class="preset-list" id="preset-list"></div>
 
     <h3>Голова</h3>
     <div class="slider"><label for="forehead">Линия волос ④</label><output id="forehead-val"></output><input type="range" id="forehead" min="0.3" max="1.4" step="0.01"></div>
@@ -347,9 +365,6 @@ function buildBangs(p, ball) {
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
       const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
-      // === ДУГОВОЙ ИЗГИБ ЛИНИИ СРЕЗА (v7.6 ИСПРАВЛЕНО) ===
-      // Минус: tipCurve < 0 → уменьшает Z → центр ближе к лицу (вогнутая)
-      // Плюс:  tipCurve > 0 → увеличивает Z → центр дальше от лица (выпуклая)
       const edgeFade = 1 - s * s;
       const tipOnly = t * t * (3 - 2 * t);
       const zu = zc - tipCurve * edgeFade * tipOnly;
@@ -393,8 +408,7 @@ function buildBangs(p, ball) {
   return { surface, outline: outlineBuilder.geometry() };
 }
 
-function buildAll(p, line) {
-  const ball = makeBall(p);
+function buildAll(p, line, ball = makeBall(p)) {
   const red = new GeoBuilder(), blue = new GeoBuilder();
   buildGuides(p, ball, (id, col, pts, closed) => addTube(col==='red'?red:blue, pts.map(v3), closed, line));
   const bangs = buildBangs(p, ball);
@@ -407,7 +421,8 @@ function buildAll(p, line) {
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-document.getElementById('gl').appendChild(renderer.domElement);
+const glHost = document.getElementById('gl');
+glHost.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
@@ -477,7 +492,6 @@ const undoStack = [];
 function pushHistory() { undoStack.push(getView()); if (undoStack.length > 100) undoStack.shift(); }
 function undo() { const v = undoStack.pop(); if (v) setView(v); }
 
-const glHost = document.getElementById('gl');
 function resize() {
   const w = glHost.clientWidth, h = glHost.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h);
@@ -493,28 +507,41 @@ new ResizeObserver(resize).observe(glHost);
 /* ============================================================
  * 7. СОСТОЯНИЕ
  * ============================================================ */
+const HAIR_KEYS = [
+  'hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
+  'hair_tip_shape','hair_tip_width','hair_tip_curve'
+];
+const HEAD_KEYS = ['forehead','eye'];
+
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
   hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: -0.2,
 };
 
+/* --- Дебаунс пересборки геометрии --- */
+let rebuildPending = false;
 function rebuild() {
-  const built = buildAll(state, 0.012);
-  for (const m of [sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh]) m.geometry?.dispose();
-  sphereMesh.geometry = built.sphere; redMesh.geometry = built.red; blueMesh.geometry = built.blue;
-  bangsMesh.geometry = built.bangs; bangsOutlineMesh.geometry = built.bangsOutline;
-  updateMarkers(); requestRender();
+  if (rebuildPending) return; rebuildPending = true;
+  requestAnimationFrame(() => {
+    rebuildPending = false;
+    const built = buildAll(state, 0.012);
+    for (const m of [sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh]) m.geometry?.dispose();
+    sphereMesh.geometry = built.sphere; redMesh.geometry = built.red; blueMesh.geometry = built.blue;
+    bangsMesh.geometry = built.bangs; bangsOutlineMesh.geometry = built.bangsOutline;
+    updateMarkers(); requestRender();
+  });
 }
 
+const sliderSyncs = {};
 function bindSlider(id, key, fmt) {
   const input = document.getElementById(id), out = document.getElementById(id + '-val');
   const sync = () => { input.value = state[key]; out.textContent = fmt(state[key]); };
   input.addEventListener('input', () => { state[key] = Number(input.value); out.textContent = fmt(state[key]); rebuild(); });
   sync();
+  sliderSyncs[key] = sync;
 }
-['forehead','eye','hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift','hair_tip_shape','hair_tip_width','hair_tip_curve']
-  .forEach(k => bindSlider(k, k, v => v.toFixed(2)));
+[...HEAD_KEYS, ...HAIR_KEYS].forEach(k => bindSlider(k, k, v => v.toFixed(2)));
 
 /* ============================================================
  * 8. ЖЕСТЫ
@@ -795,28 +822,32 @@ const ulState = {
 };
 const images = {};
 
-const DB_NAME = 'bangs-head-underlay-v1', STORE = 'underlays';
+const DB_NAME = 'bangs-head-underlay-v1', STORE = 'underlays', PRESET_STORE = 'presets';
 let dbPromise = null;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+      if (!d.objectStoreNames.contains(PRESET_STORE)) d.createObjectStore(PRESET_STORE);
+    };
     req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
   });
   return dbPromise;
 }
-async function runDB(mode, fn) {
+async function runDB(store, mode, fn) {
   const d = await db();
   return new Promise((res, rej) => {
-    const tx = d.transaction(STORE, mode); const out = fn(tx.objectStore(STORE));
+    const tx = d.transaction(store, mode); const out = fn(tx.objectStore(store));
     tx.oncomplete = () => res(out?.result); tx.onerror = () => rej(tx.error);
   });
 }
-async function saveImage(slot, blob, name) { try { await runDB('readwrite', s => s.put({blob, name}, slot)); } catch{} }
-async function deleteImage(slot) { try { await runDB('readwrite', s => s.delete(slot)); } catch{} }
+async function saveImage(slot, blob, name) { try { await runDB(STORE, 'readwrite', s => s.put({blob, name}, slot)); } catch{} }
+async function deleteImage(slot) { try { await runDB(STORE, 'readwrite', s => s.delete(slot)); } catch{} }
 async function loadImages(slots) {
   const out = {};
-  try { for (const slot of slots) { const v = await runDB('readonly', s => s.get(slot)); if (v?.blob instanceof Blob) out[slot] = v; } } catch{}
+  try { for (const slot of slots) { const v = await runDB(STORE, 'readonly', s => s.get(slot)); if (v?.blob instanceof Blob) out[slot] = v; } } catch{}
   return out;
 }
 
@@ -882,13 +913,135 @@ window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault()
 window.addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); dragDepth = 0; dropCover.hidden = true; loadFile(e.dataTransfer.files[0]); } });
 
 /* ============================================================
- * 12. СТАРТ
+ * 12. ПРЕСЕТЫ ВОЛОС (только параметры волос)
+ * ============================================================ */
+const presetListEl = document.getElementById('preset-list');
+const presetNameEl = document.getElementById('preset-name');
+const presetSaveBtn = document.getElementById('preset-save');
+const presetUpdateBtn = document.getElementById('preset-update');
+const presetDeleteBtn = document.getElementById('preset-delete');
+
+let presets = [];        // [{ id, name, params }]
+let selectedPresetId = null;
+
+const makePresetId = () => 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+/* Хранилище пресетов: IndexedDB с fallback на localStorage */
+async function loadPresetsDB() {
+  try {
+    const rows = await runDB(PRESET_STORE, 'readonly', s => s.getAll());
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    try { return JSON.parse(localStorage.getItem('hair-presets') || '[]'); } catch { return []; }
+  }
+}
+async function savePresetsDB(list) {
+  try {
+    await runDB(PRESET_STORE, 'readwrite', s => { s.clear(); for (const p of list) s.put(p, p.id); });
+  } catch {
+    try { localStorage.setItem('hair-presets', JSON.stringify(list)); } catch {}
+  }
+}
+
+function renderPresets() {
+  presetListEl.innerHTML = '';
+  if (!presets.length) {
+    const empty = document.createElement('div');
+    empty.className = 'preset-empty';
+    empty.textContent = 'Пресетов пока нет. Настройте чёлку и нажмите «Сохранить».';
+    presetListEl.appendChild(empty);
+  } else {
+    for (const p of presets) {
+      const row = document.createElement('div');
+      row.className = 'preset-item';
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (p.id === selectedPresetId ? ' active' : '');
+      btn.textContent = p.name;
+      btn.title = p.name;
+      btn.addEventListener('click', () => {
+        selectedPresetId = p.id;
+        applyPreset(p);
+        renderPresets();
+      });
+      row.appendChild(btn);
+      presetListEl.appendChild(row);
+    }
+  }
+  const hasSel = !!selectedPresetId;
+  presetUpdateBtn.disabled = !hasSel;
+  presetDeleteBtn.disabled = !hasSel;
+}
+
+function getHairParams() {
+  const out = {};
+  for (const k of HAIR_KEYS) out[k] = state[k];
+  return out;
+}
+function applyPreset(p) {
+  if (!p?.params) return;
+  for (const k of HAIR_KEYS) {
+    if (Number.isFinite(p.params[k])) state[k] = p.params[k];
+  }
+  // синхронизация UI
+  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+  rebuild();
+  pushHistory();
+}
+
+async function persistPresets() {
+  await savePresetsDB(presets);
+}
+
+presetSaveBtn.addEventListener('click', async () => {
+  const raw = presetNameEl.value.trim() || `Пресет ${presets.length + 1}`;
+  const name = raw.slice(0, 40);
+  const existing = presets.find(p => p.name === name);
+  if (existing) {
+    if (!confirm(`Пресет «${name}» уже существует. Перезаписать?`)) return;
+    existing.params = getHairParams();
+    selectedPresetId = existing.id;
+  } else {
+    const item = { id: makePresetId(), name, params: getHairParams() };
+    presets.push(item);
+    selectedPresetId = item.id;
+  }
+  presetNameEl.value = '';
+  await persistPresets();
+  renderPresets();
+});
+
+presetUpdateBtn.addEventListener('click', async () => {
+  const p = presets.find(x => x.id === selectedPresetId);
+  if (!p) return;
+  p.params = getHairParams();
+  await persistPresets();
+  renderPresets();
+});
+
+presetDeleteBtn.addEventListener('click', async () => {
+  const idx = presets.findIndex(x => x.id === selectedPresetId);
+  if (idx < 0) return;
+  const p = presets[idx];
+  if (!confirm(`Удалить пресет «${p.name}»?`)) return;
+  presets.splice(idx, 1);
+  selectedPresetId = null;
+  await persistPresets();
+  renderPresets();
+});
+
+/* ============================================================
+ * 13. СТАРТ
  * ============================================================ */
 resize();
 rebuild();
 requestRender();
+renderPresets();
 loadImages(SLOTS).then(saved => {
   for (const [slot, v] of Object.entries(saved)) loadFile(v.blob, { slot, name: v.name, persist: false });
+});
+loadPresetsDB().then(list => {
+  presets = list;
+  renderPresets();
 });
 </script>
 </body>
