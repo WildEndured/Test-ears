@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.3 (Арочный срез)</title>
+<title>Голова + чёлка v7.4 (Правильная арка)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
@@ -82,11 +82,9 @@
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_tip_shape">Форма среза</label><output id="hair_tip_shape-val"></output><input type="range" id="hair_tip_shape" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
-    
-    <!-- НОВЫЙ ПАРАМЕТР: Изгиб среза -->
     <div class="slider"><label for="hair_tip_curve">Изгиб среза (арка)</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
 
-    <p class="hint">«Изгиб среза»: &lt;0 = арка вверх (улыбка), &gt;0 = арка вниз (грустная).<br>Комбинируйте с «Формой среза» ≈ 0.8–1.0 для лучшего эффекта.</p>
+    <p class="hint">«Изгиб среза»: поднимает/опускает ЦЕНТР чёлки.<br>&lt;0 = центр выше (улыбка), &gt;0 = центр ниже (грустная).<br>Кончики остаются на месте.</p>
   </aside>
 </div>
 <script type="module">
@@ -284,7 +282,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.3: Арочный срез
+ * 3. ЧЁЛКА — v7.4: Арка через вертикальное смещение центра
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -295,10 +293,6 @@ function buildBangs(p, ball) {
   const lift = Math.max(0.01, p.hair_lift);
   const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
   const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
-  
-  // НОВЫЙ ПАРАМЕТР: кривизна среза
-  // Отрицательное значение = центр выше краёв (улыбка/арка вверх)
-  // Положительное значение = центр ниже краёв (грустная/арка вниз)
   const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
@@ -322,7 +316,7 @@ function buildBangs(p, ball) {
   const grid = [];
 
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1; // -1..1 (слева направо)
+    const s = (i / NS) * 2 - 1; // -1..1 слева направо
     const row = [];
     for (let j = 0; j <= NT; j++) {
       const t = j / NT;
@@ -346,18 +340,22 @@ function buildBangs(p, ball) {
 
       const xu = -yc * Math.sin(theta);
       const yu =  yc * Math.cos(theta);
-      let zu =  zc;
+      const zu =  zc;
 
-      // === ИЗГИБ СРЕЗА ===
-      // Применяем параболическое смещение по Z только к кончику (t ≈ 1)
-      // s*s даёт параболу: 0 в центре, 1 на краях
-      // tipCurve < 0 → центр выше (zc уменьшается в центре) → улыбка
-      // tipCurve > 0 → центр ниже (zc увеличивается в центре) → грустная
-      const curveFactor = t * t; // плавно нарастает к кончику
-      zu += tipCurve * curveFactor * (s * s);
+      // === ПРАВИЛЬНАЯ АРКА ===
+      // Смещаем Y (вертикаль) в зависимости от положения по ширине (s)
+      // Парабола: максимум в центре (s=0), ноль на краях (s=±1)
+      // curveFactor = t² — эффект нарастает к кончику
+      // tipCurve < 0 → центр ВВЕРХ (улыбка)
+      // tipCurve > 0 → центр ВНИЗ (грустная)
+      const curveFactor = t * t;
+      const archOffset = tipCurve * curveFactor * (1 - s * s);
+      
+      // Применяем смещение к локальной Y перед вращением
+      const yuArched = yu + archOffset;
 
       const x = width * xu;
-      const y = ball.sy(yu) * yu;
+      const y = ball.sy(yuArched) * yuArched;
       const z = ball.sz(zu) * zu;
       row.push([x, y, z]);
     }
@@ -571,7 +569,7 @@ const state = {
   hair_lift: 0.15,
   hair_tip_shape: 0.9,
   hair_tip_width: 1.2,
-  hair_tip_curve: -0.15, // По умолчанию лёгкая арка вверх (улыбка)
+  hair_tip_curve: -0.15,
 };
 
 function rebuild() {
