@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.2</title>
+<title>Голова + чёлка v7.3</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
@@ -64,7 +64,6 @@
       <button class="btn" id="view-34">3/4</button>
       <button class="btn" id="view-reset">Сброс</button>
     </div>
-    <!-- NEW: пресет изогнутой чёлки -->
     <div class="btnrow">
       <button class="btn" id="preset-curved-bangs">✨ Изогнутая чёлка</button>
     </div>
@@ -83,12 +82,12 @@
     <div class="slider"><label for="hair_volume">Объём</label><output id="hair_volume-val"></output><input type="range" id="hair_volume" min="0.02" max="0.35" step="0.01"></div>
     <div class="slider"><label for="hair_bangs_arc">Дуга по лбу</label><output id="hair_bangs_arc-val"></output><input type="range" id="hair_bangs_arc" min="0.2" max="1.2" step="0.01"></div>
     <div class="slider"><label for="hair_bangs_spread">Доп. разлёт (середина)</label><output id="hair_bangs_spread-val"></output><input type="range" id="hair_bangs_spread" min="0" max="0.6" step="0.01"></div>
-    <!-- NEW: изгиб дуги чёлки -->
-    <div class="slider"><label for="hair_curve">Изгиб дуги</label><output id="hair_curve-val"></output><input type="range" id="hair_curve" min="-0.4" max="0.4" step="0.01"></div>
+    <!-- NEW: загиб кончика (работает только в конце пряди) -->
+    <div class="slider"><label for="hair_tip_curve">Загиб кончика</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_tip">Острота кончика</label><output id="hair_tip-val"></output><input type="range" id="hair_tip" min="0" max="0.3" step="0.01"></div>
 
-    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.<br>«Изгиб дуги»: &gt;0 поднимает центр (улыбка), &lt;0 опускает.</p>
+    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.<br>«Загиб кончика»: &gt;0 внутрь к лицу (как у аниме-персонажей), &lt;0 наружу.</p>
   </aside>
 </div>
 <script type="module">
@@ -237,7 +236,6 @@ function buildGuides(p, ball, add) {
     return [x, y, z];
   };
 
-  // ① Профиль
   {
     const pts = [];
     for (let i = 0; i < 128; i++) {
@@ -276,7 +274,6 @@ function buildGuides(p, ball, add) {
     for (const part of parts) add('5', 'blue', part.pts, part.closed);
   }
 
-  // ③ Боковой срез
   for (const sx of [1, -1]) {
     const x = sx * xPlane;
     const circle = [];
@@ -288,7 +285,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v6 + ИЗГИБ ДУГИ (NEW)
+ * 3. ЧЁЛКА — v7.3: ЗАГИБ КОНЧИКА ВНУТРЬ (NEW)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -298,7 +295,7 @@ function buildBangs(p, ball) {
   const spread = p.hair_bangs_spread;
   const lift = Math.max(0.01, p.hair_lift);
   const tipMin = Math.max(0, Math.min(0.3, p.hair_tip));
-  const curve = p.hair_curve ?? 0; // NEW: изгиб дуги, [-0.4..0.4]
+  const tipCurve = p.hair_tip_curve ?? 0; // NEW: [-0.5..0.5], >0 = внутрь
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -319,7 +316,7 @@ function buildBangs(p, ball) {
   const grid = [];
 
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1; // -1..1 по ширине
+    const s = (i / NS) * 2 - 1;
     const row = [];
     for (let j = 0; j <= NT; j++) {
       const t = j / NT;
@@ -338,17 +335,16 @@ function buildBangs(p, ball) {
         }
       }
 
-      const prof = widthProfile(t);
-      // NEW: параболический изгиб по ширине, затухает к кончику через sin(π·t)
-      // s²=1 на краях, 0 в центре → dyEdge = curve * sin(πt)
-      // Центр получает −dyEdge (поднимается при curve>0), края +dyEdge (опускаются)
-      const dyEdge = curve * Math.sin(Math.PI * t);
-      const ycCurved = yc + dyEdge * (1 - s * s) - dyEdge * (s * s);
+      // NEW: загиб ТОЛЬКО в конце пряди. Вес w(t)=t² → 0 у корня, 1 у кончика.
+      // Направление −y (внутрь, к лицу). Знак tipCurve>0 = загиб внутрь.
+      const tipWeight = t * t;
+      yc -= tipCurve * tipWeight;
 
+      const prof = widthProfile(t);
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
 
-      const xu = -ycCurved * Math.sin(theta);
-      const yu =  ycCurved * Math.cos(theta);
+      const xu = -yc * Math.sin(theta);
+      const yu =  yc * Math.cos(theta);
       const zu =  zc;
 
       const x = width * xu;
@@ -436,7 +432,7 @@ function buildAll(p, line) {
 }
 
 /* ============================================================
- * 5. СЦЕНА (камера неподвижна)
+ * 5. СЦЕНА
  * ============================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
@@ -498,7 +494,7 @@ const markers = [0xff5c93, 0xff5c93, 0x3b7cff].map((c) => {
 });
 
 /* ============================================================
- * 6. ВИД, ИСТОРИЯ, РЕНДЕР ПО ТРЕБОВАНИЮ
+ * 6. ВИД, ИСТОРИЯ, РЕНДЕР
  * ============================================================ */
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, ZMIN = 0.3, ZMAX = 6;
 const DEG = Math.PI / 180;
@@ -553,14 +549,14 @@ function resize() {
 new ResizeObserver(resize).observe(glHost);
 
 /* ============================================================
- * 7. СОСТОЯНИЕ (NEW: hair_curve)
+ * 7. СОСТОЯНИЕ (NEW: hair_tip_curve вместо hair_curve)
  * ============================================================ */
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1,
   eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1,
   hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
-  hair_curve: 0,           // NEW
+  hair_tip_curve: 0,       // NEW
   hair_lift: 0.15,
   hair_tip: 0,
 };
@@ -594,12 +590,12 @@ bindSlider('hair_length', 'hair_length', (v) => v.toFixed(2));
 bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
 bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
 bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
-bindSlider('hair_curve', 'hair_curve', (v) => v.toFixed(2));   // NEW
+bindSlider('hair_tip_curve', 'hair_tip_curve', (v) => v.toFixed(2)); // NEW
 bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
 bindSlider('hair_tip', 'hair_tip', (v) => v.toFixed(2));
 
 /* ============================================================
- * 8. ЖЕСТЫ — виртуальный трекбол на Pointer Events
+ * 8. ЖЕСТЫ
  * ============================================================ */
 const el = renderer.domElement;
 const pointers = new Map();
@@ -738,7 +734,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* ============================================================
- * 9. ПРЕСЕТЫ РАКУРСОВ + ПАНЕЛЬ + ПРЕСЕТ ЧЁЛКИ (NEW)
+ * 9. ПРЕСЕТЫ
  * ============================================================ */
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 function setYaw(deg) {
@@ -770,17 +766,18 @@ panelToggle.addEventListener('click', () => {
   panelToggle.setAttribute('aria-expanded', String(!hidden));
 });
 
-// NEW: пресет «Изогнутая чёлка»
+// NEW: пресет под стиль с картинки — прямая чёлка + загнутый внутрь кончик
 document.getElementById('preset-curved-bangs').addEventListener('click', () => {
   pushHistory();
-  state.hair_curve = 0.18;
-  state.hair_bangs_arc = 0.55;
-  state.hair_volume = 0.14;
-  state.hair_bangs_spread = 0.18;
-  state.hair_lift = 0.12;
-  state.hair_tip = 0.04;
-  // синхронизируем все привязанные ползунки
-  for (const id of ['hair_curve','hair_bangs_arc','hair_volume','hair_bangs_spread','hair_lift','hair_tip']) {
+  state.hair_tip_curve = 0.28;   // сильный загиб кончика внутрь
+  state.hair_bangs_arc = 0.35;   // почти прямая линия по лбу
+  state.hair_volume = 0.10;
+  state.hair_bangs_spread = 0.12;
+  state.hair_lift = 0.10;
+  state.hair_tip = 0.06;         // чуть подрезанный кончик, чтобы загиб читался
+  state.hair_length = 0.65;
+  const ids = ['hair_tip_curve','hair_bangs_arc','hair_volume','hair_bangs_spread','hair_lift','hair_tip','hair_length'];
+  for (const id of ids) {
     const inp = document.getElementById(id);
     const out = document.getElementById(id + '-val');
     if (inp) inp.value = state[id];
@@ -790,7 +787,7 @@ document.getElementById('preset-curved-bangs').addEventListener('click', () => {
 });
 
 /* ============================================================
- * 10. ПОДГОНКА ПО 3 ТОЧКАМ (Левенберг–Марквардт)
+ * 10. ПОДГОНКА ПО 3 ТОЧКАМ
  * ============================================================ */
 let fitMode = false, fitClicks = [], fitDots = [], fitSolutions = [], fitIndex = 0;
 const fitBtn = document.getElementById('fit-toggle');
