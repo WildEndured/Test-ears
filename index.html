@@ -3,14 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.1</title>
+<title>Голова + чёлка v7.2</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 system-ui, sans-serif; overflow: hidden; }
 
-  /* FIX: minmax(0,1fr) + фолбэк 100vh — сцена никогда не схлопывается */
   .app { display: grid; grid-template-columns: minmax(0,1fr) 320px; height: 100vh; height: 100dvh; }
   .app.panel-hidden { grid-template-columns: minmax(0,1fr) 0; }
   .app.panel-hidden .panel { display: none; }
@@ -18,7 +17,6 @@
   @media (max-width: 720px) {
     .app { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
     .app.panel-hidden { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 0; }
-    /* FIX: панель ограничена по высоте и скроллится — голова всегда видна */
     .panel { max-height: 42vh; max-height: 42dvh; border-top: 1px solid #f0dde8; }
   }
 
@@ -66,6 +64,10 @@
       <button class="btn" id="view-34">3/4</button>
       <button class="btn" id="view-reset">Сброс</button>
     </div>
+    <!-- NEW: пресет изогнутой чёлки -->
+    <div class="btnrow">
+      <button class="btn" id="preset-curved-bangs">✨ Изогнутая чёлка</button>
+    </div>
     <div class="btnrow">
       <button class="btn" id="fit-toggle">Подгонка по 3 точкам</button>
       <button class="btn" id="fit-next" disabled>Другой ракурс</button>
@@ -81,10 +83,12 @@
     <div class="slider"><label for="hair_volume">Объём</label><output id="hair_volume-val"></output><input type="range" id="hair_volume" min="0.02" max="0.35" step="0.01"></div>
     <div class="slider"><label for="hair_bangs_arc">Дуга по лбу</label><output id="hair_bangs_arc-val"></output><input type="range" id="hair_bangs_arc" min="0.2" max="1.2" step="0.01"></div>
     <div class="slider"><label for="hair_bangs_spread">Доп. разлёт (середина)</label><output id="hair_bangs_spread-val"></output><input type="range" id="hair_bangs_spread" min="0" max="0.6" step="0.01"></div>
+    <!-- NEW: изгиб дуги чёлки -->
+    <div class="slider"><label for="hair_curve">Изгиб дуги</label><output id="hair_curve-val"></output><input type="range" id="hair_curve" min="-0.4" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_tip">Острота кончика</label><output id="hair_tip-val"></output><input type="range" id="hair_tip" min="0" max="0.3" step="0.01"></div>
 
-    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.</p>
+    <p class="hint">P₀ — вершина сферы · P₁ над P₀ · P₂ bulge вперёд · P₃ кончик.<br>Кончик = 0 → сходятся в точку; &gt;0 → подрезанная дуга.<br>«Изгиб дуги»: &gt;0 поднимает центр (улыбка), &lt;0 опускает.</p>
   </aside>
 </div>
 <script type="module">
@@ -284,7 +288,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v6: миндаль (точка в корне и в кончике)
+ * 3. ЧЁЛКА — v6 + ИЗГИБ ДУГИ (NEW)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -294,6 +298,7 @@ function buildBangs(p, ball) {
   const spread = p.hair_bangs_spread;
   const lift = Math.max(0.01, p.hair_lift);
   const tipMin = Math.max(0, Math.min(0.3, p.hair_tip));
+  const curve = p.hair_curve ?? 0; // NEW: изгиб дуги, [-0.4..0.4]
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -314,7 +319,7 @@ function buildBangs(p, ball) {
   const grid = [];
 
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1;
+    const s = (i / NS) * 2 - 1; // -1..1 по ширине
     const row = [];
     for (let j = 0; j <= NT; j++) {
       const t = j / NT;
@@ -334,10 +339,16 @@ function buildBangs(p, ball) {
       }
 
       const prof = widthProfile(t);
+      // NEW: параболический изгиб по ширине, затухает к кончику через sin(π·t)
+      // s²=1 на краях, 0 в центре → dyEdge = curve * sin(πt)
+      // Центр получает −dyEdge (поднимается при curve>0), края +dyEdge (опускаются)
+      const dyEdge = curve * Math.sin(Math.PI * t);
+      const ycCurved = yc + dyEdge * (1 - s * s) - dyEdge * (s * s);
+
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
 
-      const xu = -yc * Math.sin(theta);
-      const yu =  yc * Math.cos(theta);
+      const xu = -ycCurved * Math.sin(theta);
+      const yu =  ycCurved * Math.cos(theta);
       const zu =  zc;
 
       const x = width * xu;
@@ -434,7 +445,7 @@ document.getElementById('gl').appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-camera.position.set(0, 0, 6); // направление не меняется, зум — только camera.zoom
+camera.position.set(0, 0, 6);
 scene.add(new THREE.AmbientLight(0xffffff, 1.4));
 const key = new THREE.DirectionalLight(0xffffff, 1.2);
 key.position.set(-2.5, 3, 4);
@@ -475,7 +486,6 @@ bangsOutlineMesh.renderOrder = 2;
 
 head.add(sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh);
 
-// Маркеры-ландмарки для режима подгонки (видны только в нём)
 const markerGeo = new THREE.SphereGeometry(0.035, 16, 12);
 const markers = [0xff5c93, 0xff5c93, 0x3b7cff].map((c) => {
   const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
@@ -543,13 +553,14 @@ function resize() {
 new ResizeObserver(resize).observe(glHost);
 
 /* ============================================================
- * 7. СОСТОЯНИЕ
+ * 7. СОСТОЯНИЕ (NEW: hair_curve)
  * ============================================================ */
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1,
   eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1,
   hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
+  hair_curve: 0,           // NEW
   hair_lift: 0.15,
   hair_tip: 0,
 };
@@ -583,6 +594,7 @@ bindSlider('hair_length', 'hair_length', (v) => v.toFixed(2));
 bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
 bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
 bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
+bindSlider('hair_curve', 'hair_curve', (v) => v.toFixed(2));   // NEW
 bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
 bindSlider('hair_tip', 'hair_tip', (v) => v.toFixed(2));
 
@@ -590,9 +602,9 @@ bindSlider('hair_tip', 'hair_tip', (v) => v.toFixed(2));
  * 8. ЖЕСТЫ — виртуальный трекбол на Pointer Events
  * ============================================================ */
 const el = renderer.domElement;
-const pointers = new Map();       // pointerId → локальные координаты
-let gesture = null;               // { mode: 'rotate'|'pan'|'pinch', lastX, lastY, moved }
-let pinch = null;                 // { dist, cx, cy }
+const pointers = new Map();
+let gesture = null;
+let pinch = null;
 let lastWheelT = 0;
 
 function localXY(e) {
@@ -600,7 +612,6 @@ function localXY(e) {
   return { x: e.clientX - r.left, y: e.clientY - r.top };
 }
 
-// Центр трекбола — проекция позиции группы на экран (группа на z=0, глубина = DIST)
 function ballVector(x, y) {
   const w = el.clientWidth, h = el.clientHeight;
   const s = h * camera.zoom / visibleH;
@@ -620,14 +631,13 @@ function panBy(dx, dy) {
   requestRender();
 }
 
-// mx, my — курсор относительно центра вьюпорта, в пикселях
 function zoomAt(mx, my, factor) {
   const next = clampZoom(camera.zoom * factor);
   const f = next / camera.zoom;
   if (f === 1) return;
   camera.zoom = next;
   camera.updateProjectionMatrix();
-  panBy(mx * (1 - f), my * (1 - f)); // точка под курсором остаётся на месте
+  panBy(mx * (1 - f), my * (1 - f));
 }
 
 function markMoved() {
@@ -654,7 +664,7 @@ el.addEventListener('pointerdown', (e) => {
 });
 
 el.addEventListener('pointermove', (e) => {
-  if (!pointers.has(e.pointerId)) return; // неизвестный id — игнорируем
+  if (!pointers.has(e.pointerId)) return;
   const { x, y } = localXY(e);
   pointers.set(e.pointerId, { x, y });
 
@@ -676,7 +686,7 @@ el.addEventListener('pointermove', (e) => {
 
   if (!gesture) return;
   const dx = x - gesture.lastX, dy = y - gesture.lastY;
-  if (!dx && !dy) return; // клик без движения — не вращаем и не пишем историю
+  if (!dx && !dy) return;
   markMoved();
   if (gesture.mode === 'pan') {
     panBy(dx, dy);
@@ -685,7 +695,7 @@ el.addEventListener('pointermove', (e) => {
     const b = ballVector(x, y);
     const q = new THREE.Quaternion().setFromUnitVectors(a, b);
     if ([q.x, q.y, q.z, q.w].every(Number.isFinite)) {
-      head.quaternion.premultiply(q).normalize(); // вращение в экранных осях
+      head.quaternion.premultiply(q).normalize();
     }
     requestRender();
   }
@@ -697,7 +707,7 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   try { el.releasePointerCapture(e.pointerId); } catch {}
   if (pointers.size === 1) {
-    const [p] = [...pointers.values()]; // остался один палец → rotate с его точки
+    const [p] = [...pointers.values()];
     gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false };
     pinch = null;
   } else if (pointers.size >= 2) {
@@ -713,7 +723,7 @@ el.addEventListener('pointercancel', endPointer);
 el.addEventListener('wheel', (e) => {
   e.preventDefault();
   const now = performance.now();
-  if (now - lastWheelT > 500) pushHistory(); // новый «жест» колеса
+  if (now - lastWheelT > 500) pushHistory();
   lastWheelT = now;
   let dy = e.deltaY;
   if (e.deltaMode === 1) dy *= 16;
@@ -728,7 +738,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 /* ============================================================
- * 9. ПРЕСЕТЫ РАКУРСОВ + ПЕРЕКЛЮЧАТЕЛЬ ПАНЕЛИ
+ * 9. ПРЕСЕТЫ РАКУРСОВ + ПАНЕЛЬ + ПРЕСЕТ ЧЁЛКИ (NEW)
  * ============================================================ */
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 function setYaw(deg) {
@@ -752,14 +762,31 @@ document.getElementById('view-reset').addEventListener('click', () => {
   requestRender();
 });
 
-// FIX: панель можно полностью убрать — голова занимает весь экран.
-// ResizeObserver на #gl сам пересчитает размер и FOV при смене раскладки.
 const appEl = document.querySelector('.app');
 const panelToggle = document.getElementById('panel-toggle');
 panelToggle.addEventListener('click', () => {
   const hidden = appEl.classList.toggle('panel-hidden');
   panelToggle.textContent = hidden ? '⚙ Панель' : '⚙ Скрыть';
   panelToggle.setAttribute('aria-expanded', String(!hidden));
+});
+
+// NEW: пресет «Изогнутая чёлка»
+document.getElementById('preset-curved-bangs').addEventListener('click', () => {
+  pushHistory();
+  state.hair_curve = 0.18;
+  state.hair_bangs_arc = 0.55;
+  state.hair_volume = 0.14;
+  state.hair_bangs_spread = 0.18;
+  state.hair_lift = 0.12;
+  state.hair_tip = 0.04;
+  // синхронизируем все привязанные ползунки
+  for (const id of ['hair_curve','hair_bangs_arc','hair_volume','hair_bangs_spread','hair_lift','hair_tip']) {
+    const inp = document.getElementById(id);
+    const out = document.getElementById(id + '-val');
+    if (inp) inp.value = state[id];
+    if (out) out.textContent = state[id].toFixed(2);
+  }
+  rebuild();
 });
 
 /* ============================================================
@@ -772,7 +799,6 @@ const fitStatus = document.getElementById('fit-status');
 const stageEl = document.querySelector('.stage');
 const DEFAULT_HINT = 'ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.';
 
-// Ландмарки в локальных координатах группы: уголки глаз + кончик подбородка
 function fitLandmarks() {
   const ball = makeBall(state);
   const zEye = state.eye * ball.r0;
@@ -834,7 +860,6 @@ fitNextBtn.addEventListener('click', () => {
   setView(fitSolutions[fitIndex]);
 });
 
-// 6 параметров: вектор поворота (3), px, py, log(zoom). LM с численным якобианом.
 function solvePose(targets) {
   const L = fitLandmarks();
   const w = el.clientWidth, h = el.clientHeight, cx0 = w / 2, cy0 = h / 2, vh = visibleH;
@@ -874,7 +899,7 @@ function solvePose(targets) {
     let c = 0; for (const x of r2) c += x * x;
     return c;
   }
-  function solve6(A, b) { // Гаусс с выбором ведущего элемента
+  function solve6(A, b) {
     const M = A.map((row, i) => [...row, b[i]]);
     for (let c = 0; c < 6; c++) {
       let piv = c;
@@ -895,7 +920,6 @@ function solvePose(targets) {
     return x;
   }
 
-  // Начальное приближение: зум из расстояния между глазами, сдвиг — к центроиду кликов
   const tcx = (targets[0].x + targets[1].x + targets[2].x) / 3;
   const tcy = (targets[0].y + targets[1].y + targets[2].y) / 3;
   const eyeDistT = Math.hypot(targets[0].x - targets[1].x, targets[0].y - targets[1].y);
@@ -905,7 +929,7 @@ function solvePose(targets) {
   const py0 = -(tcy - cy0) * vh / (h * z0);
 
   const sols = [];
-  const perms = [[0, 1, 2], [1, 0, 2]]; // оба варианта сопоставления глаз
+  const perms = [[0, 1, 2], [1, 0, 2]];
   const yaws = [-60, -30, 0, 30, 60], pitches = [-25, 0, 25];
   const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
   const qy = new THREE.Quaternion(), qp = new THREE.Quaternion(), q0 = new THREE.Quaternion();
@@ -959,11 +983,11 @@ function solvePose(targets) {
       if (!accepted) break;
     }
 
-    const rms = Math.sqrt(c / 3) * h; // ошибка репроекции в пикселях
+    const rms = Math.sqrt(c / 3) * h;
     if (rms > Math.max(2.5, h * 0.004)) continue;
     rotvecToQ(p, q);
-    v.set(0, 0, 1).applyQuaternion(q); // направление «лица» после поворота
-    if (v.z < -0.05) continue;         // отсеиваем «лицом от камеры»
+    v.set(0, 0, 1).applyQuaternion(q);
+    if (v.z < -0.05) continue;
     const zoom = clampZoom(Math.exp(p[5]));
     const cand = { view: { q: [q.x, q.y, q.z, q.w], pos: [p[3], p[4]], zoom }, cost: c, quat: q.clone() };
     let dup = false;
