@@ -3,28 +3,36 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.5 (Дуговой срез)</title>
+<title>Голова + чёлка v7.5 + Подложка</title>
 <style>
-  :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
+  :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
+          --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
+          --surface:#ffffff; --card-shadow:0 3px 0 #f6d6e2; --btn-shadow:0 2px 0 #f6cddc; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { background: var(--bg); color: var(--ink); font: 500 14px/1.6 system-ui, sans-serif; overflow: hidden; }
+  button, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
 
-  .app { display: grid; grid-template-columns: minmax(0,1fr) 320px; height: 100vh; height: 100dvh; }
+  .app { display: grid; grid-template-columns: minmax(0,1fr) 340px; height: 100vh; height: 100dvh; }
   .app.panel-hidden { grid-template-columns: minmax(0,1fr) 0; }
   .app.panel-hidden .panel { display: none; }
 
   @media (max-width: 720px) {
     .app { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
     .app.panel-hidden { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) 0; }
-    .panel { max-height: 42vh; max-height: 42dvh; border-top: 1px solid #f0dde8; }
+    .panel { max-height: 55vh; max-height: 55dvh; border-top: 1px solid #f0dde8; }
   }
 
-  .stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; }
-  .gl { position: absolute; inset: 0; }
+  .stage { position: relative; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
+  .underlay, .gl { position: absolute; inset: 0; }
+  .underlay { overflow: hidden; pointer-events: none; }
+  .underlay img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: center; user-select: none; }
+  .underlay img:not([src]) { display: none; }
   .gl canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   .gl canvas:active { cursor: grabbing; }
   .gl canvas.fit-cursor, .gl canvas.fit-cursor:active { cursor: crosshair; }
+
   .panel { background: var(--bg); padding: 16px 20px; overflow-y: auto; min-height: 0; }
   h2 { margin: 0 0 12px; font-size: 16px; }
   h3 { margin: 16px 0 8px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; }
@@ -35,14 +43,30 @@
   .hint { font-size: 12px; color: var(--ink-2); margin: 12px 0 0; line-height: 1.5; }
   .btnrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .btn { font: 600 12px/1 system-ui, sans-serif; padding: 7px 10px; border-radius: 8px;
-         border: 1px solid #e8d3de; background: #fff; color: var(--ink); cursor: pointer; }
-  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+         border: var(--edge-w) solid var(--edge); background: var(--surface); color: var(--ink); cursor: pointer;
+         box-shadow: var(--btn-shadow); transition: transform 0.08s, box-shadow 0.08s; }
+  .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--pressed) 40%, var(--surface)); }
+  .btn:active { transform: translateY(2px); box-shadow: none; }
   .btn:disabled { opacity: .45; cursor: default; }
   .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-icon { padding: 5px 10px; font-size: 16px; }
   .panel-toggle { position: absolute; top: 10px; right: 10px; z-index: 10; opacity: .92; }
   .fit-dot { position: absolute; width: 12px; height: 12px; border-radius: 50%;
              background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25);
              transform: translate(-50%,-50%); pointer-events: none; z-index: 5; }
+
+  /* Подложка UI */
+  .tabs { display: flex; border-radius: var(--pill); box-shadow: var(--btn-shadow); margin-bottom: 10px; overflow: hidden; }
+  .tabs .btn { flex: 1; border-radius: 0; box-shadow: none; font-size: 12px; padding: 6px 4px; border-left-width: 0; }
+  .tabs .btn:first-child { border-radius: var(--pill) 0 0 var(--pill); border-left-width: var(--edge-w); }
+  .tabs .btn:last-child { border-radius: 0 var(--pill) var(--pill) 0; }
+  .tabs .btn.active { background: var(--pressed); color: var(--accent-ink); border-color: var(--accent); z-index: 1; }
+  .tabs .btn.has-image::after { content: "●"; font-size: 8px; margin-left: 3px; vertical-align: 2px; color: var(--accent-ink); }
+  .file-row { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; min-width: 0; }
+  .file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); font-size: 12px; }
+  .drop-cover { position: absolute; inset: 22px; border: 2px dashed var(--accent); border-radius: 18px;
+                background: rgba(255,247,250,0.7); display: grid; place-items: center; font: 700 22px system-ui;
+                pointer-events: none; z-index: 10; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
@@ -51,11 +75,32 @@
 <body>
 <div class="app">
   <main class="stage">
+    <div class="underlay" id="underlay"><img id="underlay-img" alt=""></div>
     <div class="gl" id="gl"></div>
-    <button class="btn panel-toggle" id="panel-toggle" title="Скрыть/показать панель ползунков" aria-expanded="true">⚙ Скрыть</button>
+    <div class="drop-cover" id="drop-cover" hidden><span>Перетащите изображение</span></div>
+    <button class="btn panel-toggle" id="panel-toggle" title="Скрыть/показать панель" aria-expanded="true">⚙ Скрыть</button>
   </main>
   <aside class="panel">
     <h2>Форма головы</h2>
+
+    <!-- ПОДЛОЖКА -->
+    <h3>Подложка</h3>
+    <div class="tabs" id="underlay-tabs">
+      <button class="btn active" data-slot="front">Анфас</button>
+      <button class="btn" data-slot="side">Профиль</button>
+      <button class="btn" data-slot="oblique">3/4</button>
+    </div>
+    <div class="file-row">
+      <button class="btn" id="ul-pick">Выбрать</button>
+      <span class="file-name" id="ul-name">Файл, drag&drop или Ctrl+V</span>
+      <button class="btn btn-icon" id="ul-remove" hidden>×</button>
+      <input type="file" id="ul-input" accept="image/*" hidden>
+    </div>
+    <div id="ul-sliders" hidden>
+      <div class="slider"><label>Масштаб</label><output id="ul-scale-val"></output><input type="range" id="ul-scale" min="0.2" max="3" step="0.01"></div>
+      <div class="slider"><label>Поворот</label><output id="ul-rot-val"></output><input type="range" id="ul-rot" min="-180" max="180" step="1"></div>
+      <div class="slider"><label>Прозрачность</label><output id="ul-transp-val"></output><input type="range" id="ul-transp" min="0" max="0.95" step="0.01"></div>
+    </div>
 
     <h3>Ракурс</h3>
     <div class="btnrow">
@@ -84,7 +129,7 @@
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
 
-    <p class="hint">«Изгиб линии среза»: изгибает саму линию между кончиками.<br>&lt;0 = центр ближе к лицу (вогнутая), &gt;0 = центр дальше (выпуклая).<br>Кончики не меняют высоту и глубину.</p>
+    <p class="hint">«Изгиб линии среза»: &lt;0 = центр ближе к лицу (вогнутая), &gt;0 = выпуклая.<br>Сфера прозрана (25%), подложка видна сквозь неё.</p>
   </aside>
 </div>
 <script type="module">
@@ -223,22 +268,12 @@ function sphereGeometry(solid) {
  * ============================================================ */
 function buildGuides(p, ball, add) {
   const { width, cut, r0, stretch } = ball;
-  const zEye = p.eye * r0;
-  const zHair = p.forehead * r0;
-  const zNose = -r0;
-  const xPlane = cut;
-
-  const rim = (t, x = xPlane) => {
-    const [, y, z] = stretch(0, r0 * Math.cos(t), r0 * Math.sin(t));
-    return [x, y, z];
-  };
+  const zEye = p.eye * r0, zHair = p.forehead * r0, zNose = -r0, xPlane = cut;
+  const rim = (t, x = xPlane) => { const [, y, z] = stretch(0, r0 * Math.cos(t), r0 * Math.sin(t)); return [x, y, z]; };
 
   {
     const pts = [];
-    for (let i = 0; i < 128; i++) {
-      const t = (i / 128) * Math.PI * 2;
-      pts.push(stretch(0, Math.cos(t), Math.sin(t)));
-    }
+    for (let i = 0; i < 128; i++) pts.push(stretch(0, Math.cos((i/128)*Math.PI*2), Math.sin((i/128)*Math.PI*2)));
     add('1', 'red', pts, true);
   }
 
@@ -248,48 +283,36 @@ function buildGuides(p, ball, add) {
     const half = width * rho;
     const at = (t) => stretch(half * Math.cos(t), rho * Math.sin(t), zu);
     if (half <= cut * (1 + 1e-6)) {
-      const pts = [];
-      for (let i = 0; i < 128; i++) pts.push(at((i / 128) * Math.PI * 2));
-      return [{ pts, closed: true }];
+      const pts = []; for (let i = 0; i < 128; i++) pts.push(at((i/128)*Math.PI*2)); return [{pts, closed:true}];
     }
     const t0 = Math.acos(cut / half);
     const arc = (a, b) => {
-      const n = Math.max(8, Math.round((128 * (b - a)) / (Math.PI * 2)));
-      const pts = [];
-      for (let i = 0; i <= n; i++) pts.push(at(a + ((b - a) * i) / n));
-      return { pts, closed: false };
+      const n = Math.max(8, Math.round((128*(b-a))/(Math.PI*2)));
+      const pts = []; for (let i = 0; i <= n; i++) pts.push(at(a + ((b-a)*i)/n)); return {pts, closed:false};
     };
-    return [arc(-Math.PI + t0, -t0), arc(t0, Math.PI - t0)];
+    return [arc(-Math.PI+t0, -t0), arc(t0, Math.PI-t0)];
   };
 
-  for (const [id, color, z] of [['2', 'red', zEye], ['4', 'blue', zHair]]) {
-    const parts = ring(z);
-    for (const part of parts) add(id, color, part.pts, part.closed);
+  for (const [id, col, z] of [['2','red',zEye], ['4','blue',zHair]]) {
+    for (const part of ring(z)) add(id, col, part.pts, part.closed);
   }
-  {
-    const parts = ring(zNose);
-    for (const part of parts) add('5', 'blue', part.pts, part.closed);
-  }
+  for (const part of ring(zNose)) add('5', 'blue', part.pts, part.closed);
 
   for (const sx of [1, -1]) {
-    const x = sx * xPlane;
-    const circle = [];
-    for (let i = 0; i < 128; i++) circle.push(rim((i / 128) * Math.PI * 2, x));
+    const x = sx*xPlane, circle = [];
+    for (let i = 0; i < 128; i++) circle.push(rim((i/128)*Math.PI*2, x));
     add('3', 'red', circle, true);
-    add('3', 'red', [rim(Math.PI / 2, x), rim(-Math.PI / 2, x)]);
-    add('3', 'red', [rim(Math.PI, x), rim(0, x)]);
+    add('3', 'red', [rim(Math.PI/2,x), rim(-Math.PI/2,x)]);
+    add('3', 'red', [rim(Math.PI,x), rim(0,x)]);
   }
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.5: Дуговой изгиб линии среза
+ * 3. ЧЁЛКА — v7.5
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
-
-  const arc = p.hair_bangs_arc;
-  const vol = p.hair_volume;
-  const spread = p.hair_bangs_spread;
+  const arc = p.hair_bangs_arc, vol = p.hair_volume, spread = p.hair_bangs_spread;
   const lift = Math.max(0.01, p.hair_lift);
   const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
   const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
@@ -297,151 +320,85 @@ function buildBangs(p, ball) {
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
-
-  const c0 = { y: 0, z: 1 };
-  const c1 = { y: 0, z: 1 + lift };
-  const r2 = Math.sqrt(Math.max(0, 1 - z2 * z2));
-  const c2 = { y: -(r2 + 0.40 + vol * 2.5), z: z2 };
-  const r3 = Math.sqrt(Math.max(0, 1 - z3 * z3));
-  const c3 = { y: -(r3 + 0.12 + vol * 1.0), z: z3 };
+  const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
+  const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
+  const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
+  const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
+  const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
 
   const widthProfile = (t) => {
     const s = Math.sin(Math.PI * t);
     const base = Math.pow(Math.max(0, s), 0.85);
-    const straight = t * tipWidth;
-    return (1 - tipShape) * base + tipShape * straight;
+    return (1 - tipShape) * base + tipShape * t * tipWidth;
   };
 
-  const NS = 48, NT = 32;
-  const grid = [];
-
+  const NS = 48, NT = 32, grid = [];
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1; // -1..1 слева направо
+    const s = (i/NS)*2 - 1;
     const row = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j / NT;
-
-      const u = 1 - t;
-      const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
+      const t = j/NT, u = 1-t;
+      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
       let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
       let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-
       if (t > 0.01) {
-        const minR = 1.015;
-        const rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) {
-          const needY = Math.sqrt(Math.max(0, minR*minR - zc*zc));
-          yc = -Math.max(-yc, needY);
-        }
+        const minR = 1.015, rsq = yc*yc + zc*zc;
+        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
       }
-
       const prof = widthProfile(t);
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-
-      const xu = -yc * Math.sin(theta);
-      const yu =  yc * Math.cos(theta);
-      let zu =  zc;
-
-      // === ДУГОВОЙ ИЗГИБ ЛИНИИ СРЕЗА ===
-      // Парабола по ширине: максимум в центре (s=0), ноль на краях (s=±1)
-      // Применяется ТОЛЬКО к самому кончику (интерполяция от 0 до 1 по t)
-      // Не влияет на Y — только Z (вперёд/назад относительно лица)
-      // tipCurve < 0 → центр ближе к лицу (вогнутая дуга, огибает лицо)
-      // tipCurve > 0 → центр дальше от лица (выпуклая дуга)
-      // Кончики (s=±1) всегда имеют смещение = 0
-      const edgeFade = 1 - s * s;           // 1 в центре, 0 на краях
-      const tipOnly = t * t * (3 - 2 * t); // smoothstep: 0 у корня, 1 у кончика
-      zu += tipCurve * edgeFade * tipOnly;
-
-      const x = width * xu;
-      const y = ball.sy(yu) * yu;
-      const z = ball.sz(zu) * zu;
-      row.push([x, y, z]);
+      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
+      const edgeFade = 1 - s*s, tipOnly = t*t*(3 - 2*t);
+      const zu = zc + tipCurve * edgeFade * tipOnly;
+      row.push([width * xu, ball.sy(yu)*yu, ball.sz(zu)*zu]);
     }
     grid.push(row);
   }
 
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    pos.push(pp[0], pp[2], -pp[1]);
-  }
-  const stride = NT + 1;
+  const pos = [], idx = [], stride = NT + 1;
+  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) { const pp = grid[i][j]; pos.push(pp[0], pp[2], -pp[1]); }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a = i * stride + j;
-    const b = (i + 1) * stride + j;
-    const c = (i + 1) * stride + j + 1;
-    const d = i * stride + j + 1;
-    idx.push(a, b, d);
-    idx.push(b, c, d);
+    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
+    idx.push(a,b,d, b,c,d);
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  surface.setIndex(idx);
-  surface.computeVertexNormals();
+  surface.setIndex(idx); surface.computeVertexNormals();
 
   const nAttr = surface.getAttribute('normal');
   const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  const tangentBot = tipShape > 0.5 
-    ? new THREE.Vector3(0, -0.7, 0.7).normalize() 
-    : new THREE.Vector3(0, -1, 0).normalize();
-    
+  const tangentBot = tipShape > 0.5 ? new THREE.Vector3(0, -0.7, 0.7).normalize() : new THREE.Vector3(0, -1, 0).normalize();
   for (let i = 0; i <= NS; i++) {
     for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
-      const k = i * stride + j;
-      const nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-      if (nx*nx + ny*ny + nz*nz < 1e-8) {
-        nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
-      }
+      const k = i*stride+j, nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
+      if (nx*nx+ny*ny+nz*nz < 1e-8) nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
     }
   }
   nAttr.needsUpdate = true;
 
   const loop = [];
-  const pushPt = (pp) => {
-    if (!loop.length) { loop.push(pp); return; }
-    const last = loop[loop.length - 1];
-    if (Math.hypot(pp[0]-last[0], pp[1]-last[1], pp[2]-last[2]) > 1e-5) loop.push(pp);
-  };
+  const pushPt = (pp) => { if (!loop.length || Math.hypot(pp[0]-loop[loop.length-1][0], pp[1]-loop[loop.length-1][1], pp[2]-loop[loop.length-1][2]) > 1e-5) loop.push(pp); };
   for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
-  for (let j = NT - 1; j >= 1; j--) pushPt(grid[NS][j]);
-  for (let i = NS - 1; i >= 1; i--) pushPt(grid[i][0]);
-
-  if (loop.length > 1) {
-    const first = loop[0], last = loop[loop.length - 1];
-    if (Math.hypot(first[0]-last[0], first[1]-last[1], first[2]-last[2]) < 1e-5) loop.pop();
-  }
+  for (let j = NT-1; j >= 1; j--) pushPt(grid[NS][j]);
+  for (let i = NS-1; i >= 1; i--) pushPt(grid[i][0]);
+  if (loop.length > 1 && Math.hypot(loop[0][0]-loop[loop.length-1][0], loop[0][1]-loop[loop.length-1][1], loop[0][2]-loop[loop.length-1][2]) < 1e-5) loop.pop();
 
   const outlineBuilder = new GeoBuilder();
   addTube(outlineBuilder, loop.map(v3), true, 0.016);
-  const outline = outlineBuilder.geometry();
-
-  return { surface, outline };
+  return { surface, outline: outlineBuilder.geometry() };
 }
 
-/* ============================================================
- * 4. СБОРКА
- * ============================================================ */
 function buildAll(p, line) {
   const ball = makeBall(p);
   const red = new GeoBuilder(), blue = new GeoBuilder();
-  const add = (id, color, pts, closed) => {
-    addTube(color === 'red' ? red : blue, pts.map(v3), closed, line);
-  };
-  buildGuides(p, ball, add);
+  buildGuides(p, ball, (id, col, pts, closed) => addTube(col==='red'?red:blue, pts.map(v3), closed, line));
   const bangs = buildBangs(p, ball);
-  return {
-    sphere: sphereGeometry(p),
-    red: red.geometry(),
-    blue: blue.geometry(),
-    bangs: bangs.surface,
-    bangsOutline: bangs.outline,
-  };
+  return { sphere: sphereGeometry(p), red: red.geometry(), blue: blue.geometry(), bangs: bangs.surface, bangsOutline: bangs.outline };
 }
 
 /* ============================================================
- * 5. СЦЕНА
+ * 5. СЦЕНА (сфера прозрачна на 25%)
  * ============================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
@@ -452,40 +409,34 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 camera.position.set(0, 0, 6);
 scene.add(new THREE.AmbientLight(0xffffff, 1.4));
-const key = new THREE.DirectionalLight(0xffffff, 1.2);
-key.position.set(-2.5, 3, 4);
-scene.add(key);
+const key = new THREE.DirectionalLight(0xffffff, 1.2); key.position.set(-2.5, 3, 4); scene.add(key);
 
 const gradient = new THREE.DataTexture(new Uint8Array([150, 205, 255]), 3, 1, THREE.RedFormat);
-gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
-gradient.needsUpdate = true;
+gradient.minFilter = gradient.magFilter = THREE.NearestFilter; gradient.needsUpdate = true;
 
-const head = new THREE.Group();
-head.position.set(0, 0.18, 0);
-scene.add(head);
+const head = new THREE.Group(); head.position.set(0, 0.18, 0); scene.add(head);
 
+// СФЕРА: прозрачность 25%
 const sphereMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
   color: COLORS.gray, gradientMap: gradient,
+  transparent: true, opacity: 0.25, depthWrite: false,
 }));
+sphereMesh.renderOrder = 0;
+
 const redMesh  = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.red }));
+redMesh.renderOrder = 3;
 const blueMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: COLORS.blue }));
+blueMesh.renderOrder = 3;
 
 const bangsMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
-  color: COLORS.hair,
-  gradientMap: gradient,
-  side: THREE.DoubleSide,
-  transparent: true,
-  opacity: 0.65,
-  depthWrite: false,
+  color: COLORS.hair, gradientMap: gradient, side: THREE.DoubleSide,
+  transparent: true, opacity: 0.85, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 }));
 bangsMesh.renderOrder = 1;
 
 const bangsOutlineMesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({
-  color: COLORS.hairOutline,
-  transparent: true,
-  opacity: 1.0,
-  depthWrite: false,
+  color: COLORS.hairOutline, transparent: true, opacity: 1.0, depthWrite: false,
 }));
 bangsOutlineMesh.renderOrder = 2;
 
@@ -493,13 +444,8 @@ head.add(sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh);
 
 const markerGeo = new THREE.SphereGeometry(0.035, 16, 12);
 const markers = [0xff5c93, 0xff5c93, 0x3b7cff].map((c) => {
-  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
-    color: c, transparent: true, depthTest: false,
-  }));
-  m.renderOrder = 4;
-  m.visible = false;
-  head.add(m);
-  return m;
+  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false }));
+  m.renderOrder = 4; m.visible = false; head.add(m); return m;
 });
 
 /* ============================================================
@@ -509,51 +455,35 @@ const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, ZMIN = 0.3, ZMAX = 6;
 const DEG = Math.PI / 180;
 let visibleH = NEED_H;
 const clampZoom = (z) => Math.min(ZMAX, Math.max(ZMIN, z));
-
 let pending = false;
 function requestRender() {
-  if (pending) return;
-  pending = true;
+  if (pending) return; pending = true;
   requestAnimationFrame(() => { pending = false; renderer.render(scene, camera); });
 }
 
-function getView() {
-  const q = head.quaternion;
-  return { q: [q.x, q.y, q.z, q.w], pos: [head.position.x, head.position.y], zoom: camera.zoom };
-}
+function getView() { const q = head.quaternion; return { q: [q.x,q.y,q.z,q.w], pos: [head.position.x, head.position.y], zoom: camera.zoom }; }
 function setView(v) {
   if (!v || !Array.isArray(v.q) || v.q.length !== 4 || !v.q.every(Number.isFinite)) return false;
   if (!Array.isArray(v.pos) || v.pos.length !== 2 || !v.pos.every(Number.isFinite)) return false;
   if (!Number.isFinite(v.zoom)) return false;
-  head.quaternion.set(v.q[0], v.q[1], v.q[2], v.q[3]).normalize();
+  head.quaternion.set(v.q[0],v.q[1],v.q[2],v.q[3]).normalize();
   head.position.set(v.pos[0], v.pos[1], 0);
-  camera.zoom = clampZoom(v.zoom);
-  camera.updateProjectionMatrix();
-  requestRender();
-  return true;
+  camera.zoom = clampZoom(v.zoom); camera.updateProjectionMatrix(); requestRender(); return true;
 }
-
 const undoStack = [];
-function pushHistory() {
-  undoStack.push(getView());
-  if (undoStack.length > 100) undoStack.shift();
-}
-function undo() {
-  const v = undoStack.pop();
-  if (v) setView(v);
-}
+function pushHistory() { undoStack.push(getView()); if (undoStack.length > 100) undoStack.shift(); }
+function undo() { const v = undoStack.pop(); if (v) setView(v); }
 
 const glHost = document.getElementById('gl');
 function resize() {
-  const w = glHost.clientWidth, h = glHost.clientHeight;
-  if (!w || !h) return;
+  const w = glHost.clientWidth, h = glHost.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h);
-  const aspect = w / h;
-  visibleH = Math.max(NEED_H, NEED_W / aspect);
+  const aspect = w/h; visibleH = Math.max(NEED_H, NEED_W/aspect);
   camera.aspect = aspect;
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(visibleH / 2 / DIST));
   camera.updateProjectionMatrix();
   requestRender();
+  renderUnderlay();
 }
 new ResizeObserver(resize).observe(glHost);
 
@@ -561,220 +491,140 @@ new ResizeObserver(resize).observe(glHost);
  * 7. СОСТОЯНИЕ
  * ============================================================ */
 const state = {
-  cut: 0.73, r0: 0.68, top: 1, back: 1,
-  eye: 0, forehead: 1,
-  hair_length: 0.7, hair_volume: 0.1,
-  hair_bangs_arc: 0.7, hair_bangs_spread: 0.25,
-  hair_lift: 0.15,
-  hair_tip_shape: 0.9,
-  hair_tip_width: 1.2,
-  hair_tip_curve: -0.2, // По умолчанию вогнутая дуга (огибает лицо)
+  cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
+  hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
+  hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: -0.2,
 };
 
 function rebuild() {
   const built = buildAll(state, 0.012);
   for (const m of [sphereMesh, redMesh, blueMesh, bangsMesh, bangsOutlineMesh]) m.geometry?.dispose();
-  sphereMesh.geometry = built.sphere;
-  redMesh.geometry    = built.red;
-  blueMesh.geometry   = built.blue;
-  bangsMesh.geometry  = built.bangs;
-  bangsOutlineMesh.geometry = built.bangsOutline;
-  updateMarkers();
-  requestRender();
+  sphereMesh.geometry = built.sphere; redMesh.geometry = built.red; blueMesh.geometry = built.blue;
+  bangsMesh.geometry = built.bangs; bangsOutlineMesh.geometry = built.bangsOutline;
+  updateMarkers(); requestRender();
 }
 
 function bindSlider(id, key, fmt) {
-  const input = document.getElementById(id);
-  const out = document.getElementById(id + '-val');
+  const input = document.getElementById(id), out = document.getElementById(id + '-val');
   const sync = () => { input.value = state[key]; out.textContent = fmt(state[key]); };
-  input.addEventListener('input', () => {
-    state[key] = Number(input.value);
-    out.textContent = fmt(state[key]);
-    rebuild();
-  });
+  input.addEventListener('input', () => { state[key] = Number(input.value); out.textContent = fmt(state[key]); rebuild(); });
   sync();
 }
-bindSlider('forehead', 'forehead', (v) => v.toFixed(2));
-bindSlider('eye', 'eye', (v) => v.toFixed(2));
-bindSlider('hair_length', 'hair_length', (v) => v.toFixed(2));
-bindSlider('hair_volume', 'hair_volume', (v) => v.toFixed(2));
-bindSlider('hair_bangs_arc', 'hair_bangs_arc', (v) => v.toFixed(2));
-bindSlider('hair_bangs_spread', 'hair_bangs_spread', (v) => v.toFixed(2));
-bindSlider('hair_lift', 'hair_lift', (v) => v.toFixed(2));
-bindSlider('hair_tip_shape', 'hair_tip_shape', (v) => v.toFixed(2));
-bindSlider('hair_tip_width', 'hair_tip_width', (v) => v.toFixed(2));
-bindSlider('hair_tip_curve', 'hair_tip_curve', (v) => v.toFixed(2));
+['forehead','eye','hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift','hair_tip_shape','hair_tip_width','hair_tip_curve']
+  .forEach(k => bindSlider(k, k, v => v.toFixed(2)));
 
 /* ============================================================
  * 8. ЖЕСТЫ
  * ============================================================ */
 const el = renderer.domElement;
 const pointers = new Map();
-let gesture = null;
-let pinch = null;
-let lastWheelT = 0;
+let gesture = null, pinch = null, lastWheelT = 0;
+const localXY = (e) => { const r = el.getBoundingClientRect(); return { x: e.clientX-r.left, y: e.clientY-r.top }; };
+const ballVector = (x, y) => {
+  const w = el.clientWidth, h = el.clientHeight, s = h*camera.zoom/visibleH;
+  const cx = w/2 + head.position.x*s, cy = h/2 - head.position.y*s, r = 0.45*Math.min(w,h);
+  const vx = (x-cx)/r, vy = -(y-cy)/r, d2 = vx*vx+vy*vy;
+  return d2 > 1 ? new THREE.Vector3(vx/Math.sqrt(d2), vy/Math.sqrt(d2), 0) : new THREE.Vector3(vx, vy, Math.sqrt(1-d2));
+};
+const panBy = (dx, dy) => { const k = visibleH/camera.zoom/el.clientHeight; head.position.x += dx*k; head.position.y -= dy*k; requestRender(); };
+const zoomAt = (mx, my, factor) => {
+  const next = clampZoom(camera.zoom*factor), f = next/camera.zoom; if (f === 1) return;
+  camera.zoom = next; camera.updateProjectionMatrix(); panBy(mx*(1-f), my*(1-f));
+};
+const markMoved = () => { if (gesture && !gesture.moved) { pushHistory(); gesture.moved = true; } };
 
-function localXY(e) {
-  const r = el.getBoundingClientRect();
-  return { x: e.clientX - r.left, y: e.clientY - r.top };
-}
-
-function ballVector(x, y) {
-  const w = el.clientWidth, h = el.clientHeight;
-  const s = h * camera.zoom / visibleH;
-  const cx = w / 2 + head.position.x * s;
-  const cy = h / 2 - head.position.y * s;
-  const r = 0.45 * Math.min(w, h);
-  const vx = (x - cx) / r, vy = -(y - cy) / r;
-  const d2 = vx * vx + vy * vy;
-  if (d2 > 1) { const d = Math.sqrt(d2); return new THREE.Vector3(vx / d, vy / d, 0); }
-  return new THREE.Vector3(vx, vy, Math.sqrt(1 - d2));
-}
-
-function panBy(dx, dy) {
-  const k = visibleH / camera.zoom / el.clientHeight;
-  head.position.x += dx * k;
-  head.position.y -= dy * k;
-  requestRender();
-}
-
-function zoomAt(mx, my, factor) {
-  const next = clampZoom(camera.zoom * factor);
-  const f = next / camera.zoom;
-  if (f === 1) return;
-  camera.zoom = next;
-  camera.updateProjectionMatrix();
-  panBy(mx * (1 - f), my * (1 - f));
-}
-
-function markMoved() {
-  if (gesture && !gesture.moved) { pushHistory(); gesture.moved = true; }
-}
-
-el.addEventListener('contextmenu', (e) => e.preventDefault());
-
+el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  const { x, y } = localXY(e);
+  const {x,y} = localXY(e);
   if (fitMode) { if (e.button === 0) fitClick(x, y); return; }
-  pointers.set(e.pointerId, { x, y });
+  pointers.set(e.pointerId, {x,y});
   try { el.setPointerCapture(e.pointerId); } catch {}
   if (pointers.size === 1) {
-    const pan = e.button === 1 || e.button === 2 || e.shiftKey;
-    gesture = { mode: pan ? 'pan' : 'rotate', lastX: x, lastY: y, moved: false };
-    pinch = null;
+    const pan = e.button===1||e.button===2||e.shiftKey;
+    gesture = { mode: pan?'pan':'rotate', lastX:x, lastY:y, moved:false }; pinch = null;
   } else if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    const [a,b] = [...pointers.values()];
+    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
     if (gesture) gesture.mode = 'pinch';
   }
 });
-
 el.addEventListener('pointermove', (e) => {
   if (!pointers.has(e.pointerId)) return;
-  const { x, y } = localXY(e);
-  pointers.set(e.pointerId, { x, y });
-
+  const {x,y} = localXY(e); pointers.set(e.pointerId, {x,y});
   if (pointers.size >= 2 && pinch) {
-    const [a, b] = [...pointers.values()];
-    const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    const dx = cx - pinch.cx, dy = cy - pinch.cy;
-    const ratio = (dist > 1e-6 && pinch.dist > 1e-6) ? dist / pinch.dist : 1;
+    const [a,b] = [...pointers.values()];
+    const dist = Math.hypot(a.x-b.x, a.y-b.y), cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
+    const dx = cx-pinch.cx, dy = cy-pinch.cy;
+    const ratio = (dist>1e-6 && pinch.dist>1e-6) ? dist/pinch.dist : 1;
     if (dx || dy || ratio !== 1) {
       markMoved();
       if (dx || dy) panBy(dx, dy);
-      if (ratio !== 1) zoomAt(cx - el.clientWidth / 2, cy - el.clientHeight / 2, ratio);
+      if (ratio !== 1) zoomAt(cx - el.clientWidth/2, cy - el.clientHeight/2, ratio);
       requestRender();
     }
-    pinch = { dist, cx, cy };
-    return;
+    pinch = { dist, cx, cy }; return;
   }
-
   if (!gesture) return;
-  const dx = x - gesture.lastX, dy = y - gesture.lastY;
-  if (!dx && !dy) return;
+  const dx = x-gesture.lastX, dy = y-gesture.lastY; if (!dx && !dy) return;
   markMoved();
-  if (gesture.mode === 'pan') {
-    panBy(dx, dy);
-  } else {
-    const a = ballVector(gesture.lastX, gesture.lastY);
-    const b = ballVector(x, y);
-    const q = new THREE.Quaternion().setFromUnitVectors(a, b);
-    if ([q.x, q.y, q.z, q.w].every(Number.isFinite)) {
-      head.quaternion.premultiply(q).normalize();
-    }
+  if (gesture.mode === 'pan') panBy(dx, dy);
+  else {
+    const q = new THREE.Quaternion().setFromUnitVectors(ballVector(gesture.lastX, gesture.lastY), ballVector(x, y));
+    if ([q.x,q.y,q.z,q.w].every(Number.isFinite)) head.quaternion.premultiply(q).normalize();
     requestRender();
   }
   gesture.lastX = x; gesture.lastY = y;
 });
-
-function endPointer(e) {
+const endPointer = (e) => {
   if (!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
   try { el.releasePointerCapture(e.pointerId); } catch {}
   if (pointers.size === 1) {
     const [p] = [...pointers.values()];
-    gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false };
-    pinch = null;
+    gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false }; pinch = null;
   } else if (pointers.size >= 2) {
-    const [a, b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
-  } else {
-    gesture = null; pinch = null;
-  }
-}
-el.addEventListener('pointerup', endPointer);
-el.addEventListener('pointercancel', endPointer);
-
+    const [a,b] = [...pointers.values()];
+    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
+  } else { gesture = null; pinch = null; }
+};
+el.addEventListener('pointerup', endPointer); el.addEventListener('pointercancel', endPointer);
 el.addEventListener('wheel', (e) => {
   e.preventDefault();
-  const now = performance.now();
-  if (now - lastWheelT > 500) pushHistory();
-  lastWheelT = now;
+  const now = performance.now(); if (now-lastWheelT > 500) pushHistory(); lastWheelT = now;
   let dy = e.deltaY;
-  if (e.deltaMode === 1) dy *= 16;
-  else if (e.deltaMode === 2) dy *= el.clientHeight;
-  const { x, y } = localXY(e);
-  zoomAt(x - el.clientWidth / 2, y - el.clientHeight / 2, Math.exp(-dy * 0.0015));
+  if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= el.clientHeight;
+  const {x,y} = localXY(e);
+  zoomAt(x - el.clientWidth/2, y - el.clientHeight/2, Math.exp(-dy * 0.0015));
 }, { passive: false });
-
 window.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
+  if ((e.ctrlKey||e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
   else if (e.key === 'Escape' && fitMode) setFitMode(false);
 });
 
 /* ============================================================
- * 9. ПРЕСЕТЫ И ПАНЕЛЬ
+ * 9. РАКУРСЫ + ПАНЕЛЬ
  * ============================================================ */
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
-function setYaw(deg) {
-  pushHistory();
-  head.quaternion.setFromAxisAngle(AXIS_Y, deg * DEG);
-  requestRender();
-}
-function toggleYaw(d1, d2) {
-  const q1 = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, d1 * DEG);
-  setYaw(head.quaternion.angleTo(q1) < 2 * DEG ? d2 : d1);
-}
+const setYaw = (deg) => { pushHistory(); head.quaternion.setFromAxisAngle(AXIS_Y, deg*DEG); requestRender(); };
+const toggleYaw = (d1, d2) => {
+  const q1 = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, d1*DEG);
+  setYaw(head.quaternion.angleTo(q1) < 2*DEG ? d2 : d1);
+};
 document.getElementById('view-front').addEventListener('click', () => setYaw(0));
 document.getElementById('view-profile').addEventListener('click', () => toggleYaw(90, -90));
 document.getElementById('view-34').addEventListener('click', () => toggleYaw(45, -45));
 document.getElementById('view-reset').addEventListener('click', () => {
-  pushHistory();
-  head.quaternion.identity();
-  head.position.set(0, 0.18, 0);
-  camera.zoom = 1;
-  camera.updateProjectionMatrix();
-  requestRender();
+  pushHistory(); head.quaternion.identity(); head.position.set(0, 0.18, 0);
+  camera.zoom = 1; camera.updateProjectionMatrix(); requestRender();
 });
-
 const appEl = document.querySelector('.app');
 const panelToggle = document.getElementById('panel-toggle');
 panelToggle.addEventListener('click', () => {
   const hidden = appEl.classList.toggle('panel-hidden');
   panelToggle.textContent = hidden ? '⚙ Панель' : '⚙ Скрыть';
   panelToggle.setAttribute('aria-expanded', String(!hidden));
+  setTimeout(resize, 10);
 });
 
 /* ============================================================
@@ -786,177 +636,115 @@ const fitNextBtn = document.getElementById('fit-next');
 const fitStatus = document.getElementById('fit-status');
 const stageEl = document.querySelector('.stage');
 const DEFAULT_HINT = 'ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.';
-
 function fitLandmarks() {
-  const ball = makeBall(state);
-  const zEye = state.eye * ball.r0;
-  const zu = zEye / ball.sz(zEye);
-  const rho = Math.sqrt(Math.max(0, 1 - zu * zu));
-  const half = ball.width * rho;
-  const A = 0.55;
-  const eye = (t) => v3(ball.stretch(half * Math.cos(t), rho * Math.sin(t), zu));
-  return [eye(-Math.PI / 2 - A), eye(-Math.PI / 2 + A), v3(ball.stretch(0, 0, -1))];
+  const ball = makeBall(state), zEye = state.eye*ball.r0, zu = zEye/ball.sz(zEye);
+  const rho = Math.sqrt(Math.max(0, 1 - zu*zu)), half = ball.width*rho, A = 0.55;
+  const eye = (t) => v3(ball.stretch(half*Math.cos(t), rho*Math.sin(t), zu));
+  return [eye(-Math.PI/2 - A), eye(-Math.PI/2 + A), v3(ball.stretch(0,0,-1))];
 }
-function updateMarkers() {
-  const L = fitLandmarks();
-  markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; });
-}
-
-function clearFitDots() { fitDots.forEach((d) => d.remove()); fitDots = []; }
-
+function updateMarkers() { const L = fitLandmarks(); markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; }); }
+function clearFitDots() { fitDots.forEach(d => d.remove()); fitDots = []; }
 function setFitMode(on) {
-  fitMode = on;
-  fitBtn.classList.toggle('active', on);
-  el.classList.toggle('fit-cursor', on);
-  clearFitDots(); fitClicks = [];
-  if (on) fitNextBtn.disabled = true;
-  markers.forEach((m) => (m.visible = on));
-  fitStatus.textContent = on
-    ? 'Кликните два уголка глаз (порядок любой), затем кончик подбородка — ориентиры подсвечены маркерами. Esc — отмена.'
-    : DEFAULT_HINT;
+  fitMode = on; fitBtn.classList.toggle('active', on); el.classList.toggle('fit-cursor', on);
+  clearFitDots(); fitClicks = []; if (on) fitNextBtn.disabled = true;
+  markers.forEach(m => m.visible = on);
+  fitStatus.textContent = on ? 'Кликните два уголка глаз, затем кончик подбородка.' : DEFAULT_HINT;
   requestRender();
 }
-
 function fitClick(x, y) {
-  fitClicks.push({ x, y });
-  const d = document.createElement('div');
-  d.className = 'fit-dot';
-  d.style.left = x + 'px'; d.style.top = y + 'px';
-  stageEl.appendChild(d); fitDots.push(d);
+  fitClicks.push({x,y});
+  const d = document.createElement('div'); d.className = 'fit-dot';
+  d.style.left = x+'px'; d.style.top = y+'px'; stageEl.appendChild(d); fitDots.push(d);
   if (fitClicks.length < 3) return;
-  const targets = fitClicks.slice();
-  clearFitDots(); fitClicks = [];
+  const targets = fitClicks.slice(); clearFitDots(); fitClicks = [];
   const sols = solvePose(targets);
-  if (!sols.length) {
-    fitStatus.textContent = 'Не удалось подобрать ракурс. Попробуйте кликнуть точнее по маркерам.';
-    return;
-  }
-  fitSolutions = sols; fitIndex = 0;
-  setFitMode(false);
-  pushHistory();
-  setView(sols[0]);
+  if (!sols.length) { fitStatus.textContent = 'Не удалось подобрать ракурс.'; return; }
+  fitSolutions = sols; fitIndex = 0; setFitMode(false); pushHistory(); setView(sols[0]);
   fitNextBtn.disabled = sols.length < 2;
-  fitStatus.textContent = `Ракурс подобран (вариантов: ${sols.length}).` +
-    (sols.length > 1 ? ' «Другой ракурс» — переключить.' : '');
+  fitStatus.textContent = `Ракурс подобран (вариантов: ${sols.length}).` + (sols.length > 1 ? ' «Другой ракурс» — переключить.' : '');
 }
-
 fitBtn.addEventListener('click', () => setFitMode(!fitMode));
 fitNextBtn.addEventListener('click', () => {
   if (fitSolutions.length < 2) return;
-  fitIndex = (fitIndex + 1) % fitSolutions.length;
-  pushHistory();
-  setView(fitSolutions[fitIndex]);
+  fitIndex = (fitIndex+1) % fitSolutions.length; pushHistory(); setView(fitSolutions[fitIndex]);
 });
 
 function solvePose(targets) {
-  const L = fitLandmarks();
-  const w = el.clientWidth, h = el.clientHeight, cx0 = w / 2, cy0 = h / 2, vh = visibleH;
+  const L = fitLandmarks(), w = el.clientWidth, h = el.clientHeight, cx0 = w/2, cy0 = h/2, vh = visibleH;
   const LZMIN = Math.log(ZMIN), LZMAX = Math.log(ZMAX);
   const q = new THREE.Quaternion(), ax = new THREE.Vector3(), v = new THREE.Vector3();
-  const proj = new Float64Array(6);
-  const r = new Float64Array(6), r2 = new Float64Array(6);
-  const rp = new Float64Array(6), rm = new Float64Array(6);
-
+  const proj = new Float64Array(6), r = new Float64Array(6), r2 = new Float64Array(6), rp = new Float64Array(6), rm = new Float64Array(6);
   const rotvecToQ = (p, out) => {
-    const a = Math.hypot(p[0], p[1], p[2]);
-    if (a < 1e-12) out.identity();
-    else out.setFromAxisAngle(ax.set(p[0] / a, p[1] / a, p[2] / a), a);
+    const a = Math.hypot(p[0],p[1],p[2]);
+    if (a < 1e-12) out.identity(); else out.setFromAxisAngle(ax.set(p[0]/a, p[1]/a, p[2]/a), a);
   };
-
   function project(p) {
-    rotvecToQ(p, q);
-    const zoom = clampZoom(Math.exp(p[5]));
-    const K = h * zoom * DIST / vh;
+    rotvecToQ(p, q); const zoom = clampZoom(Math.exp(p[5])), K = h*zoom*DIST/vh;
     for (let i = 0; i < 3; i++) {
-      v.copy(L[i]).applyQuaternion(q);
-      const d = Math.max(0.25, DIST - v.z);
-      proj[2 * i]     = cx0 + (v.x + p[3]) * K / d;
-      proj[2 * i + 1] = cy0 - (v.y + p[4]) * K / d;
+      v.copy(L[i]).applyQuaternion(q); const d = Math.max(0.25, DIST - v.z);
+      proj[2*i] = cx0 + (v.x + p[3]) * K / d;
+      proj[2*i+1] = cy0 - (v.y + p[4]) * K / d;
     }
   }
   function resid(p, perm, out) {
     project(p);
     for (let i = 0; i < 3; i++) {
       const t = targets[perm[i]];
-      out[2 * i]     = (proj[2 * i] - t.x) / h;
-      out[2 * i + 1] = (proj[2 * i + 1] - t.y) / h;
+      out[2*i] = (proj[2*i]-t.x)/h; out[2*i+1] = (proj[2*i+1]-t.y)/h;
     }
   }
-  function cost(p, perm) {
-    resid(p, perm, r2);
-    let c = 0; for (const x of r2) c += x * x;
-    return c;
-  }
+  function cost(p, perm) { resid(p, perm, r2); let c = 0; for (const x of r2) c += x*x; return c; }
   function solve6(A, b) {
     const M = A.map((row, i) => [...row, b[i]]);
     for (let c = 0; c < 6; c++) {
       let piv = c;
-      for (let i = c + 1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
+      for (let i = c+1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
       if (Math.abs(M[piv][c]) < 1e-14) return null;
       [M[c], M[piv]] = [M[piv], M[c]];
-      for (let i = c + 1; i < 6; i++) {
-        const f = M[i][c] / M[c][c];
+      for (let i = c+1; i < 6; i++) {
+        const f = M[i][c]/M[c][c];
         for (let j = c; j < 7; j++) M[i][j] -= f * M[c][j];
       }
     }
     const x = new Array(6).fill(0);
     for (let i = 5; i >= 0; i--) {
-      let s = M[i][6];
-      for (let j = i + 1; j < 6; j++) s -= M[i][j] * x[j];
-      x[i] = s / M[i][i];
+      let s = M[i][6]; for (let j = i+1; j < 6; j++) s -= M[i][j]*x[j]; x[i] = s/M[i][i];
     }
     return x;
   }
-
-  const tcx = (targets[0].x + targets[1].x + targets[2].x) / 3;
-  const tcy = (targets[0].y + targets[1].y + targets[2].y) / 3;
-  const eyeDistT = Math.hypot(targets[0].x - targets[1].x, targets[0].y - targets[1].y);
+  const tcx = (targets[0].x+targets[1].x+targets[2].x)/3, tcy = (targets[0].y+targets[1].y+targets[2].y)/3;
+  const eyeDistT = Math.hypot(targets[0].x-targets[1].x, targets[0].y-targets[1].y);
   const eyeDistL = L[0].distanceTo(L[1]);
-  const z0 = clampZoom(eyeDistT / Math.max(1e-6, eyeDistL * h / vh));
-  const px0 = (tcx - cx0) * vh / (h * z0);
-  const py0 = -(tcy - cy0) * vh / (h * z0);
-
-  const sols = [];
-  const perms = [[0, 1, 2], [1, 0, 2]];
-  const yaws = [-60, -30, 0, 30, 60], pitches = [-25, 0, 25];
-  const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+  const z0 = clampZoom(eyeDistT / Math.max(1e-6, eyeDistL*h/vh));
+  const px0 = (tcx-cx0)*vh/(h*z0), py0 = -(tcy-cy0)*vh/(h*z0);
+  const sols = [], perms = [[0,1,2],[1,0,2]], yaws = [-60,-30,0,30,60], pitches = [-25,0,25];
+  const X = new THREE.Vector3(1,0,0), Y = new THREE.Vector3(0,1,0);
   const qy = new THREE.Quaternion(), qp = new THREE.Quaternion(), q0 = new THREE.Quaternion();
-
   for (const perm of perms) for (const yaw of yaws) for (const pitch of pitches) {
-    qy.setFromAxisAngle(Y, yaw * DEG);
-    qp.setFromAxisAngle(X, pitch * DEG);
-    q0.copy(qy).multiply(qp);
-    const ang = 2 * Math.acos(Math.min(1, Math.max(-1, q0.w)));
-    const s = Math.sqrt(Math.max(0, 1 - q0.w * q0.w));
-    const rv = s < 1e-8 ? [0, 0, 0] : [q0.x / s * ang, q0.y / s * ang, q0.z / s * ang];
-    let p = [rv[0], rv[1], rv[2], px0, py0, Math.log(z0)];
+    qy.setFromAxisAngle(Y, yaw*DEG); qp.setFromAxisAngle(X, pitch*DEG); q0.copy(qy).multiply(qp);
+    const ang = 2*Math.acos(Math.min(1, Math.max(-1, q0.w)));
+    const s = Math.sqrt(Math.max(0, 1 - q0.w*q0.w));
+    const rv = s < 1e-8 ? [0,0,0] : [q0.x/s*ang, q0.y/s*ang, q0.z/s*ang];
+    let p = [rv[0],rv[1],rv[2], px0,py0, Math.log(z0)];
     let lam = 1e-3, c = cost(p, perm);
-
     for (let it = 0; it < 60; it++) {
-      if (c < 1e-16) break;
-      resid(p, perm, r);
-      const J = [...Array(6)].map(() => new Float64Array(6));
-      const eps = 1e-4;
+      if (c < 1e-16) break; resid(p, perm, r);
+      const J = [...Array(6)].map(() => new Float64Array(6)), eps = 1e-4;
       for (let j = 0; j < 6; j++) {
         const old = p[j];
         p[j] = old + eps; resid(p, perm, rp);
-        p[j] = old - eps; resid(p, perm, rm);
-        p[j] = old;
-        for (let i = 0; i < 6; i++) J[i][j] = (rp[i] - rm[i]) / (2 * eps);
+        p[j] = old - eps; resid(p, perm, rm); p[j] = old;
+        for (let i = 0; i < 6; i++) J[i][j] = (rp[i]-rm[i])/(2*eps);
       }
       const A = [...Array(6)].map(() => new Array(6).fill(0));
       const g = new Array(6).fill(0);
       for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
-        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * J[k][j];
-        A[i][j] = s;
+        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*J[k][j]; A[i][j] = s;
       }
-      for (let i = 0; i < 6; i++) {
-        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i] * r[k];
-        g[i] = -s;
-      }
+      for (let i = 0; i < 6; i++) { let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*r[k]; g[i] = -s; }
       let accepted = false;
       for (let t = 0; t < 10; t++) {
-        const Ad = A.map((row, i) => row.map((val, j) => val + (i === j ? lam * (A[i][i] + 1e-9) : 0)));
+        const Ad = A.map((row, i) => row.map((val, j) => val + (i===j ? lam*(A[i][i]+1e-9) : 0)));
         const d = solve6(Ad, g);
         if (!d) { lam *= 10; continue; }
         const pn = p.slice();
@@ -965,38 +753,143 @@ function solvePose(targets) {
         pn[3] = Math.min(4, Math.max(-4, pn[3]));
         pn[4] = Math.min(4, Math.max(-4, pn[4]));
         const cn = cost(pn, perm);
-        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam / 3); accepted = true; break; }
+        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam/3); accepted = true; break; }
         lam *= 10;
       }
       if (!accepted) break;
     }
-
-    const rms = Math.sqrt(c / 3) * h;
-    if (rms > Math.max(2.5, h * 0.004)) continue;
-    rotvecToQ(p, q);
-    v.set(0, 0, 1).applyQuaternion(q);
-    if (v.z < -0.05) continue;
+    const rms = Math.sqrt(c/3)*h;
+    if (rms > Math.max(2.5, h*0.004)) continue;
+    rotvecToQ(p, q); v.set(0,0,1).applyQuaternion(q); if (v.z < -0.05) continue;
     const zoom = clampZoom(Math.exp(p[5]));
-    const cand = { view: { q: [q.x, q.y, q.z, q.w], pos: [p[3], p[4]], zoom }, cost: c, quat: q.clone() };
+    const cand = { view: { q: [q.x,q.y,q.z,q.w], pos: [p[3],p[4]], zoom }, cost: c, quat: q.clone() };
     let dup = false;
     for (const s of sols) {
-      if (s.quat.angleTo(cand.quat) < 8 * DEG && Math.abs(Math.log(s.view.zoom / zoom)) < 0.2) {
+      if (s.quat.angleTo(cand.quat) < 8*DEG && Math.abs(Math.log(s.view.zoom/zoom)) < 0.2) {
         if (cand.cost < s.cost) { s.view = cand.view; s.cost = cand.cost; s.quat = cand.quat; }
         dup = true; break;
       }
     }
     if (!dup) sols.push(cand);
   }
-  sols.sort((a, b) => a.cost - b.cost);
-  return sols.slice(0, 6).map((s) => s.view);
+  sols.sort((a,b) => a.cost - b.cost);
+  return sols.slice(0, 6).map(s => s.view);
 }
 
 /* ============================================================
- * 11. СТАРТ
+ * 11. ПОДЛОЖКА (IndexedDB + UI)
+ * ============================================================ */
+const SLOTS = ['front', 'side', 'oblique'];
+const UL_PARAMS = [
+  { key: 'scale',  min: 0.2, max: 3,    step: 0.01, def: 1,   fmt: v => `${Math.round(v*100)}%` },
+  { key: 'rot',    min: -180, max: 180, step: 1,    def: 0,   fmt: v => `${v}°` },
+  { key: 'transp', min: 0,   max: 0.95, step: 0.01, def: 0.3, fmt: v => `${Math.round(v*100)}%` },
+];
+const defaultSlot = () => Object.fromEntries(UL_PARAMS.map(p => [p.key, p.def]));
+const ulState = {
+  tab: 'front',
+  slots: Object.fromEntries(SLOTS.map(s => [s, defaultSlot()])),
+};
+const images = {}; // runtime: { url, name, w, h }
+
+// IndexedDB
+const DB_NAME = 'bangs-head-underlay-v1', STORE = 'underlays';
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+  });
+  return dbPromise;
+}
+async function runDB(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(STORE, mode); const out = fn(tx.objectStore(STORE));
+    tx.oncomplete = () => res(out?.result); tx.onerror = () => rej(tx.error);
+  });
+}
+async function saveImage(slot, blob, name) { try { await runDB('readwrite', s => s.put({blob, name}, slot)); } catch{} }
+async function deleteImage(slot) { try { await runDB('readwrite', s => s.delete(slot)); } catch{} }
+async function loadImages(slots) {
+  const out = {};
+  try { for (const slot of slots) { const v = await runDB('readonly', s => s.get(slot)); if (v?.blob instanceof Blob) out[slot] = v; } } catch{}
+  return out;
+}
+
+const ulImg = document.getElementById('underlay-img');
+const ulName = document.getElementById('ul-name');
+const ulSlidersDiv = document.getElementById('ul-sliders');
+const ulTabs = document.querySelectorAll('#underlay-tabs .btn');
+const curSlot = () => ulState.slots[ulState.tab];
+
+function renderUnderlay() {
+  ulTabs.forEach(b => {
+    b.classList.toggle('active', b.dataset.slot === ulState.tab);
+    b.classList.toggle('has-image', !!images[b.dataset.slot]);
+  });
+  const slotSt = curSlot(), imgData = images[ulState.tab];
+  ulName.textContent = imgData ? imgData.name : 'Файл, drag&drop или Ctrl+V';
+  document.getElementById('ul-remove').hidden = !imgData;
+  ulSlidersDiv.hidden = !imgData;
+  document.getElementById('ul-scale').value = slotSt.scale; document.getElementById('ul-scale-val').textContent = Math.round(slotSt.scale*100)+'%';
+  document.getElementById('ul-rot').value = slotSt.rot; document.getElementById('ul-rot-val').textContent = slotSt.rot+'°';
+  document.getElementById('ul-transp').value = slotSt.transp; document.getElementById('ul-transp-val').textContent = Math.round(slotSt.transp*100)+'%';
+  if (!imgData) { ulImg.removeAttribute('src'); return; }
+  if (ulImg.src !== imgData.url) ulImg.src = imgData.url;
+  const stW = glHost.clientWidth, stH = glHost.clientHeight;
+  const fit = Math.min(stW/imgData.w, stH/imgData.h);
+  ulImg.style.width = `${imgData.w*fit}px`; ulImg.style.height = `${imgData.h*fit}px`;
+  ulImg.style.transform = `translate(-50%, -50%) rotate(${slotSt.rot}deg) scale(${slotSt.scale})`;
+  ulImg.style.opacity = String(1 - slotSt.transp);
+}
+ulTabs.forEach(b => b.addEventListener('click', () => { ulState.tab = b.dataset.slot; renderUnderlay(); }));
+
+function loadFile(file, { slot = ulState.tab, name = file?.name, persist = true } = {}) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file); const img = new Image();
+  img.onload = () => {
+    if (images[slot]?.url) URL.revokeObjectURL(images[slot].url);
+    images[slot] = { url, name: name || 'Вставленное', w: img.naturalWidth, h: img.naturalHeight };
+    if (persist) saveImage(slot, file, images[slot].name);
+    renderUnderlay();
+  };
+  img.onerror = () => URL.revokeObjectURL(url); img.src = url;
+}
+document.getElementById('ul-pick').onclick = () => document.getElementById('ul-input').click();
+document.getElementById('ul-input').onchange = (e) => { loadFile(e.target.files[0]); e.target.value=''; };
+document.getElementById('ul-remove').onclick = () => {
+  const slot = ulState.tab;
+  if (images[slot]?.url) URL.revokeObjectURL(images[slot].url);
+  delete images[slot]; deleteImage(slot); renderUnderlay();
+};
+['scale','rot','transp'].forEach(k => {
+  document.getElementById(`ul-${k}`).addEventListener('input', (e) => { curSlot()[k] = Number(e.target.value); renderUnderlay(); });
+});
+
+// Paste
+document.addEventListener('paste', (e) => {
+  const item = [...(e.clipboardData?.items ?? [])].find(i => i.type.startsWith('image/'));
+  if (item) { e.preventDefault(); loadFile(item.getAsFile()); }
+});
+// Drag&Drop
+let dragDepth = 0; const dropCover = document.getElementById('drop-cover');
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; dropCover.hidden = false; } });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; dropCover.hidden = true; } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); dragDepth = 0; dropCover.hidden = true; loadFile(e.dataTransfer.files[0]); } });
+
+/* ============================================================
+ * 12. СТАРТ
  * ============================================================ */
 resize();
 rebuild();
 requestRender();
+loadImages(SLOTS).then(saved => {
+  for (const [slot, v] of Object.entries(saved)) loadFile(v.blob, { slot, name: v.name, persist: false });
+});
 </script>
 </body>
 </html>
