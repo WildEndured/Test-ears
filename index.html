@@ -4,10 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>HANAE · редактор причёсок — составные кривые Безье</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>HANAE · редактор причёсок — офлайн, составные кривые Безье</title>
 <style>
   :root{
     --bg:#fff6fa; --surface:#ffffff; --ink:#37243d; --ink2:#8a7392;
@@ -15,10 +12,13 @@
     --blue:#3d7bff; --amber:#ffb454; --mint:#22c98d; --red:#f03e6e;
     --line:#f0d9e7; --glass:rgba(28,16,36,.66); --glass-line:rgba(255,255,255,.16);
     --stage1:#241729; --stage2:#3b2144;
+    --font-d:"Avenir Next","Segoe UI Variable Display","Trebuchet MS",Verdana,system-ui,sans-serif;
+    --font-b:system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+    --font-m:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
-  body{background:var(--bg);color:var(--ink);font:500 14px/1.55 "Manrope",system-ui,sans-serif;overflow:hidden}
+  body{background:var(--bg);color:var(--ink);font:500 14px/1.55 var(--font-b);overflow:hidden}
 
   .app{display:grid;grid-template-columns:minmax(0,1fr) 340px;height:100vh;height:100dvh}
   .app.panel-hidden{grid-template-columns:minmax(0,1fr) 0}
@@ -59,9 +59,9 @@
   .brand .row{display:flex;align-items:center;gap:9px}
   .brand .mark{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:9px;
     background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:14px}
-  .brand h1{margin:0;font:700 15px/1 "Unbounded",sans-serif;letter-spacing:.04em}
+  .brand h1{margin:0;font:800 15px/1 var(--font-d);letter-spacing:.14em}
   .brand .sub{font-size:10.5px;color:#d9c6e6;margin-top:3px}
-  .brand .stats{font:600 10.5px/1 ui-monospace,Menlo,Consolas,monospace;color:#ffb9d6;margin-top:7px;
+  .brand .stats{font:600 10.5px/1 var(--font-m);color:#ffb9d6;margin-top:7px;
     border-top:1px dashed rgba(255,255,255,.18);padding-top:6px}
   .legend{position:absolute;left:16px;bottom:14px;z-index:10;pointer-events:none;max-width:70%;
     background:var(--glass);border:1px solid var(--glass-line);border-radius:11px;
@@ -83,7 +83,7 @@
   .toast[data-kind="err"]{border-left-color:var(--red)}
 
   .boot-error{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:rgba(20,10,26,.8)}
-  .boot-error .card{background:var(--surface);border-radius:16px;padding:22px 26px;max-width:320px;text-align:center}
+  .boot-error .card{background:var(--surface);border-radius:16px;padding:22px 26px;max-width:340px;text-align:center}
   .boot-error h2{margin:0 0 8px;font-size:16px}
   .boot-error p{margin:0 0 14px;font-size:13px;color:var(--ink2)}
 
@@ -95,8 +95,8 @@
   .panel::-webkit-scrollbar-thumb{background:linear-gradient(var(--accent),var(--accent2));border-radius:8px;border:2px solid #fbe9f3}
   .panel::-webkit-scrollbar-thumb:hover{background:linear-gradient(#ff6ba6,#9d74ff)}
   .panel-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
-  .panel-head h2{margin:0;font:700 17px/1.2 "Unbounded",sans-serif}
-  .ver{font:700 10px/1 ui-monospace,monospace;color:var(--accent-ink);background:#ffe3ef;
+  .panel-head h2{margin:0;font:800 17px/1.2 var(--font-d);letter-spacing:.02em}
+  .ver{font:700 10px/1 var(--font-m);color:var(--accent-ink);background:#ffe3ef;
     border:1px solid #ffc6dd;padding:4px 7px;border-radius:99px}
   .sec{padding:10px 0 4px;border-top:1px dashed var(--line);animation:rise .5s ease backwards}
   .sec:first-of-type{border-top:0}
@@ -108,7 +108,7 @@
   .hint{font-size:11.5px;color:var(--ink2);margin:8px 0 6px;line-height:1.5}
 
   .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
-  .btn{font:700 12px/1 "Manrope",sans-serif;padding:8px 11px;border-radius:9px;border:1px solid #e8d3de;
+  .btn{font:700 12px/1 var(--font-b);padding:8px 11px;border-radius:9px;border:1px solid #e8d3de;
     background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;
     transition:border-color .15s,color .15s,transform .1s,box-shadow .15s}
   .btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent-ink);box-shadow:0 2px 10px rgba(255,79,147,.14)}
@@ -123,9 +123,9 @@
   .panel-toggle:hover:not(:disabled){color:#ffd2e5;border-color:var(--accent)}
 
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
-  .chip{font:700 12px/1 "Manrope",sans-serif;padding:8px 11px;border-radius:99px;border:1px solid #e8d3de;
+  .chip{font:700 12px/1 var(--font-b);padding:8px 11px;border-radius:99px;border:1px solid #e8d3de;
     background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center;transition:.15s}
-  .chip small{font:800 9.5px/1 ui-monospace,monospace;color:var(--accent-ink);background:#ffe3ef;padding:3px 5px;border-radius:99px}
+  .chip small{font:800 9.5px/1 var(--font-m);color:var(--accent-ink);background:#ffe3ef;padding:3px 5px;border-radius:99px}
   .chip:hover{border-color:var(--accent)}
   .chip.active{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;border-color:transparent;
     box-shadow:0 3px 12px rgba(255,79,147,.35)}
@@ -134,18 +134,18 @@
   .segbar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:7px}
   .segbtn{border:1px solid #e8d3de;background:var(--surface);border-radius:11px;padding:7px 4px;cursor:pointer;
     display:grid;place-items:center;gap:2px;color:var(--ink);transition:.15s}
-  .segbtn b{font:700 16px/1 "Unbounded",sans-serif}
-  .segbtn small{font:700 9.5px/1 "Manrope",sans-serif;color:var(--ink2)}
+  .segbtn b{font:800 16px/1 var(--font-d)}
+  .segbtn small{font:700 9.5px/1 var(--font-b);color:var(--ink2)}
   .segbtn:hover{border-color:var(--accent)}
   .segbtn.active{background:linear-gradient(120deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;
     box-shadow:0 3px 12px rgba(255,79,147,.35)}
   .segbtn.active small{color:#ffe0ee}
-  .curveinfo{font:700 11px/1.4 ui-monospace,monospace;color:var(--accent-ink);background:#ffeef6;
+  .curveinfo{font:700 11px/1.4 var(--font-m);color:var(--accent-ink);background:#ffeef6;
     border:1px dashed #ffc6dd;border-radius:9px;padding:6px 9px;margin:0 0 9px}
 
   .slider{display:grid;grid-template-columns:1fr auto;gap:3px 8px;margin-bottom:9px;font-size:12.5px}
   .slider label{font-weight:700}
-  .slider output{color:var(--accent-ink);font-variant-numeric:tabular-nums;font:700 11.5px/1.6 ui-monospace,monospace}
+  .slider output{color:var(--accent-ink);font-variant-numeric:tabular-nums;font:700 11.5px/1.6 var(--font-m)}
   .slider.off{opacity:.38;pointer-events:none}
   .slider input{grid-column:1/-1;width:100%;appearance:none;-webkit-appearance:none;height:20px;background:transparent;cursor:pointer;margin:0}
   .slider input::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,#ffd3e6,#e4d4ff)}
@@ -170,7 +170,7 @@
   .colorrow input::-webkit-color-swatch{border:none;border-radius:6px}
   .colorrow input::-moz-color-swatch{border:none;border-radius:6px}
   .qrow{display:flex;align-items:center;justify-content:space-between;margin:2px 0 9px;font-size:12.5px;font-weight:700}
-  .qrow select{font:700 12px "Manrope",sans-serif;color:var(--ink);border:1px solid #e8d3de;border-radius:9px;
+  .qrow select{font:700 12px var(--font-b);color:var(--ink);border:1px solid #e8d3de;border-radius:9px;
     padding:7px 28px 7px 10px;background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23d63377' stroke-width='1.8' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
     appearance:none;-webkit-appearance:none;cursor:pointer}
   .actions{display:flex;flex-wrap:wrap;gap:6px}
@@ -179,9 +179,6 @@
     .aurora,.sec,.brand,.legend,.fit-dot{animation:none}
   }
 </style>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
-</script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -203,7 +200,7 @@
     <div class="grain"></div>
     <div class="brand">
       <div class="row"><span class="mark">✿</span><h1>HANAE</h1></div>
-      <div class="sub">студия причёсок · составные кривые Безье · v8</div>
+      <div class="sub">студия причёсок · кривые Безье · офлайн, без зависимостей</div>
       <div class="stats" id="stats">загрузка…</div>
     </div>
     <div class="legend" id="fit-status"></div>
@@ -211,15 +208,15 @@
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="boot-error" id="boot-error" hidden>
       <div class="card">
-        <h2>Не удалось загрузить 3D-ядро</h2>
-        <p>Похоже, нет соединения с CDN three.js. Проверьте сеть и попробуйте ещё раз.</p>
+        <h2>Не удалось запустить 3D-сцену</h2>
+        <p>Похоже, WebGL недоступен в этом браузере. Включите аппаратное ускорение или откройте страницу в другом браузере. Интернет не нужен — всё работает локально.</p>
         <button class="btn" onclick="location.reload()">Перезагрузить</button>
       </div>
     </div>
   </main>
 
   <aside class="panel" id="panel">
-    <div class="panel-head"><h2>Параметры</h2><span class="ver">v8 · G1</span></div>
+    <div class="panel-head"><h2>Параметры</h2><span class="ver">v8.1 · offline</span></div>
 
     <section class="sec">
       <h3>Ракурс</h3>
@@ -292,8 +289,621 @@
   }, 4500));
 </script>
 
-<script type="module">
-import * as THREE from 'three';
+<script>
+'use strict';
+try {
+
+/* ============================================================
+ * 0. МИНИ-ДВИЖОК (WebGL1, без внешних зависимостей)
+ *    Реализует ровно тот API, который нужен редактору:
+ *    Vector3 / Quaternion / Matrix4 / геометрия / меши /
+ *    toon-освещение / прозрачность / точки / линии / гало.
+ * ============================================================ */
+const THREE = (() => {
+  const DoubleSide = 2, AdditiveBlending = 2;
+  const MathUtils = { radToDeg: (r) => r * 180 / Math.PI };
+
+  class Vector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    setScalar(s) { this.x = this.y = this.z = s; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    clone() { return new Vector3(this.x, this.y, this.z); }
+    add(v) { this.x += v.x; this.y += v.y; this.z += v.z; return this; }
+    sub(v) { this.x -= v.x; this.y -= v.y; this.z -= v.z; return this; }
+    addScaledVector(v, s) { this.x += v.x * s; this.y += v.y * s; this.z += v.z * s; return this; }
+    multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; }
+    dot(v) { return this.x * v.x + this.y * v.y + this.z * v.z; }
+    crossVectors(a, b) {
+      const ax = a.x, ay = a.y, az = a.z, bx = b.x, by = b.y, bz = b.z;
+      this.x = ay * bz - az * by; this.y = az * bx - ax * bz; this.z = ax * by - ay * bx;
+      return this;
+    }
+    lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.sqrt(this.lengthSq()); }
+    normalize() { const l = this.length() || 1; return this.multiplyScalar(1 / l); }
+    distanceTo(v) { return Math.hypot(this.x - v.x, this.y - v.y, this.z - v.z); }
+    applyQuaternion(q) {
+      const { x, y, z } = this, { x: qx, y: qy, z: qz, w: qw } = q;
+      const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z;
+      const iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
+      this.x = ix * qw + iw * -qx + iy * -qz - iz * -qy;
+      this.y = iy * qw + iw * -qy + iz * -qx - ix * -qz;
+      this.z = iz * qw + iw * -qz + ix * -qy - iy * -qx;
+      return this;
+    }
+  }
+
+  class Quaternion {
+    constructor(x = 0, y = 0, z = 0, w = 1) { this.x = x; this.y = y; this.z = z; this.w = w; }
+    set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; return this; }
+    copy(q) { this.x = q.x; this.y = q.y; this.z = q.z; this.w = q.w; return this; }
+    clone() { return new Quaternion(this.x, this.y, this.z, this.w); }
+    identity() { return this.set(0, 0, 0, 1); }
+    normalize() {
+      let l = Math.hypot(this.x, this.y, this.z, this.w);
+      if (l === 0) return this.identity();
+      l = 1 / l; this.x *= l; this.y *= l; this.z *= l; this.w *= l; return this;
+    }
+    setFromAxisAngle(axis, angle) {
+      const h = angle / 2, s = Math.sin(h);
+      return this.set(axis.x * s, axis.y * s, axis.z * s, Math.cos(h));
+    }
+    setFromUnitVectors(a, b) {
+      let r = a.dot(b) + 1;
+      if (r < 1e-8) {
+        r = 0;
+        if (Math.abs(a.x) > Math.abs(a.z)) this.set(-a.y, a.x, 0, r);
+        else this.set(0, -a.z, a.y, r);
+      } else {
+        this.set(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x, r);
+      }
+      return this.normalize();
+    }
+    multiply(q) {
+      const ax = this.x, ay = this.y, az = this.z, aw = this.w;
+      const bx = q.x, by = q.y, bz = q.z, bw = q.w;
+      this.x = ax * bw + aw * bx + ay * bz - az * by;
+      this.y = ay * bw + aw * by + az * bx - ax * bz;
+      this.z = az * bw + aw * bz + ax * by - ay * bx;
+      this.w = aw * bw - ax * bx - ay * by - az * bz;
+      return this;
+    }
+    premultiply(q) { const t = this.clone(); this.copy(q); return this.multiply(t); }
+    angleTo(q) {
+      const d = this.x * q.x + this.y * q.y + this.z * q.z + this.w * q.w;
+      return 2 * Math.acos(Math.min(1, Math.abs(d)));
+    }
+  }
+
+  class Matrix4 {
+    constructor() { this.elements = new Float32Array(16); this.identity(); }
+    identity() {
+      const e = this.elements; e.fill(0); e[0] = e[5] = e[10] = e[15] = 1; return this;
+    }
+    compose(p, q, s) {
+      const te = this.elements;
+      const { x, y, z, w } = q;
+      const x2 = x + x, y2 = y + y, z2 = z + z;
+      const xx = x * x2, xy = x * y2, xz = x * z2;
+      const yy = y * y2, yz = y * z2, zz = z * z2;
+      const wx = w * x2, wy = w * y2, wz = w * z2;
+      const sx = s.x, sy = s.y, sz = s.z;
+      te[0] = (1 - (yy + zz)) * sx; te[1] = (xy + wz) * sx; te[2] = (xz - wy) * sx; te[3] = 0;
+      te[4] = (xy - wz) * sy; te[5] = (1 - (xx + zz)) * sy; te[6] = (yz + wx) * sy; te[7] = 0;
+      te[8] = (xz + wy) * sz; te[9] = (yz - wx) * sz; te[10] = (1 - (xx + yy)) * sz; te[11] = 0;
+      te[12] = p.x; te[13] = p.y; te[14] = p.z; te[15] = 1;
+      return this;
+    }
+    multiplyMatrices(a, b) {
+      const ae = a.elements, be = b.elements, te = this.elements;
+      const out = new Float32Array(16);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] = ae[r] * be[c * 4] + ae[4 + r] * be[c * 4 + 1] +
+                         ae[8 + r] * be[c * 4 + 2] + ae[12 + r] * be[c * 4 + 3];
+      }
+      te.set(out); return this;
+    }
+  }
+
+  class Color {
+    constructor(c) { this.r = 1; this.g = 1; this.b = 1; if (c !== undefined) this.set(c); }
+    set(c) {
+      if (typeof c === 'number') {
+        this.r = ((c >> 16) & 255) / 255; this.g = ((c >> 8) & 255) / 255; this.b = (c & 255) / 255;
+      } else if (typeof c === 'string') {
+        let h = c.replace('#', '');
+        if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+        const n = parseInt(h, 16);
+        if (Number.isFinite(n)) { this.r = ((n >> 16) & 255) / 255; this.g = ((n >> 8) & 255) / 255; this.b = (n & 255) / 255; }
+      }
+      return this;
+    }
+  }
+
+  class BufferAttribute {
+    constructor(array, itemSize) {
+      this.array = array instanceof Float32Array ? array : new Float32Array(array);
+      this.itemSize = itemSize; this.count = this.array.length / itemSize;
+      this.needsUpdate = false;
+    }
+    getX(i) { return this.array[i * this.itemSize]; }
+    getY(i) { return this.array[i * this.itemSize + 1]; }
+    getZ(i) { return this.array[i * this.itemSize + 2]; }
+    setXYZ(i, x, y, z) {
+      const k = i * this.itemSize;
+      this.array[k] = x; this.array[k + 1] = y; this.array[k + 2] = z;
+      this.needsUpdate = true; return this;
+    }
+  }
+  class Float32BufferAttribute extends BufferAttribute {}
+
+  class BufferGeometry {
+    constructor() { this.attributes = {}; this.index = null; this._dirty = true; this._disposeCb = null; }
+    setAttribute(name, attr) { this.attributes[name] = attr; this._dirty = true; return this; }
+    getAttribute(name) { return this.attributes[name]; }
+    setIndex(arr) { this.index = Array.isArray(arr) ? arr : Array.from(arr); this._dirty = true; return this; }
+    computeBoundingSphere() { return this; }
+    computeVertexNormals() {
+      const pos = this.attributes.position;
+      if (!pos || !this.index) return this;
+      let nor = this.attributes.normal;
+      if (!nor || nor.count !== pos.count) {
+        nor = new Float32BufferAttribute(new Float32Array(pos.array.length), 3);
+        this.attributes.normal = nor;
+      } else nor.array.fill(0);
+      const P = pos.array, N = nor.array, I = this.index;
+      for (let i = 0; i < I.length; i += 3) {
+        const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3;
+        const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2];
+        const e2x = P[c] - P[a], e2y = P[c + 1] - P[a + 1], e2z = P[c + 2] - P[a + 2];
+        const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+        N[a] += nx; N[a + 1] += ny; N[a + 2] += nz;
+        N[b] += nx; N[b + 1] += ny; N[b + 2] += nz;
+        N[c] += nx; N[c + 1] += ny; N[c + 2] += nz;
+      }
+      for (let i = 0; i < N.length; i += 3) {
+        const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1;
+        N[i] /= l; N[i + 1] /= l; N[i + 2] /= l;
+      }
+      nor.needsUpdate = true; this._dirty = true;
+      return this;
+    }
+    dispose() { if (this._disposeCb) { this._disposeCb(this); this._disposeCb = null; } }
+  }
+
+  class Object3D {
+    constructor() {
+      this.position = new Vector3(); this.quaternion = new Quaternion();
+      this.scale = new Vector3(1, 1, 1);
+      this.children = []; this.parent = null;
+      this.visible = true; this.renderOrder = 0;
+      this.world = new Matrix4(); this._local = new Matrix4();
+    }
+    add(...objs) { for (const o of objs) { o.parent = this; this.children.push(o); } return this; }
+    remove(o) { const i = this.children.indexOf(o); if (i >= 0) { this.children.splice(i, 1); o.parent = null; } return this; }
+    updateWorld(parentWorld) {
+      this._local.compose(this.position, this.quaternion, this.scale);
+      if (parentWorld) this.world.multiplyMatrices(parentWorld, this._local);
+      else this.world.elements.set(this._local.elements);
+      for (const c of this.children) c.updateWorld(this.world);
+    }
+    traverse(cb) { cb(this); for (const c of this.children) c.traverse(cb); }
+  }
+  class Scene extends Object3D { constructor() { super(); this.isScene = true; } }
+  class Group extends Object3D {}
+  class Mesh extends Object3D {
+    constructor(geometry, material) { super(); this.isMesh = true; this.geometry = geometry; this.material = material; }
+  }
+  class LineSegments extends Mesh { constructor(g, m) { super(g, m); this.isLineSegments = true; } }
+  class Points extends Mesh { constructor(g, m) { super(g, m); this.isPoints = true; } }
+  class AmbientLight extends Object3D {
+    constructor(color, intensity = 1) { super(); this.isAmbient = true; this.color = new Color(color); this.intensity = intensity; }
+  }
+  class DirectionalLight extends Object3D {
+    constructor(color, intensity = 1) { super(); this.isDirectional = true; this.color = new Color(color); this.intensity = intensity; }
+  }
+  class PerspectiveCamera extends Object3D {
+    constructor(fov, aspect, near, far) {
+      super();
+      this.fov = fov; this.aspect = aspect; this.near = near; this.far = far; this.zoom = 1;
+      this._proj = new Float32Array(16);
+      this.updateProjectionMatrix();
+    }
+    updateProjectionMatrix() {
+      const top = this.near * Math.tan(Math.PI / 180 * 0.5 * this.fov) / this.zoom;
+      const height = 2 * top, width = this.aspect * height;
+      const n = this.near, f = this.far, e = this._proj;
+      e.fill(0);
+      e[0] = 2 * n / width; e[5] = 2 * n / height;
+      e[10] = -(f + n) / (f - n); e[11] = -1; e[14] = -2 * f * n / (f - n);
+    }
+  }
+
+  const matBase = (p) => ({
+    color: new Color(p.color ?? '#ffffff'),
+    opacity: p.opacity ?? 1,
+    transparent: !!p.transparent,
+    depthWrite: p.depthWrite !== false,
+    depthTest: p.depthTest !== false,
+    blending: p.blending ?? 0,
+    vertexColors: !!p.vertexColors,
+    wireframe: false,
+  });
+  class MeshToonMaterial {
+    constructor(p = {}) {
+      Object.assign(this, matBase(p));
+      this.type = 'toon'; this.side = p.side ?? 0; this.fresnel = null;
+      this.polygonOffset = !!p.polygonOffset;
+      this.polygonOffsetFactor = p.polygonOffsetFactor ?? 0;
+      this.polygonOffsetUnits = p.polygonOffsetUnits ?? 0;
+    }
+  }
+  class MeshBasicMaterial { constructor(p = {}) { Object.assign(this, matBase(p)); this.type = 'basic'; } }
+  class LineBasicMaterial { constructor(p = {}) { Object.assign(this, matBase(p)); this.type = 'flat'; } }
+  class PointsMaterial {
+    constructor(p = {}) { Object.assign(this, matBase(p)); this.type = 'points'; this.size = p.size ?? 1; }
+  }
+  class HaloMaterial {
+    constructor(p = {}) { Object.assign(this, matBase(p)); this.type = 'halo'; }
+  }
+
+  /* ---------------- ШЕЙДЕРЫ ---------------- */
+  const PREC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+`;
+  const VS_LIT = `
+attribute vec3 aPos; attribute vec3 aNor;
+uniform mat4 uProj, uView, uWorld;
+varying vec3 vN; varying vec3 vW;
+void main(){
+  vec4 w = uWorld * vec4(aPos, 1.0);
+  vW = w.xyz; vN = mat3(uWorld) * aNor;
+  gl_Position = uProj * uView * w;
+}`;
+  const FS_LIT = PREC + `
+varying vec3 vN; varying vec3 vW;
+uniform vec3 uColor; uniform float uOpacity; uniform float uTwo;
+uniform vec3 uAmb; uniform vec3 uCam; uniform vec3 uFres;
+uniform vec3 uL0; uniform vec3 uC0;
+uniform vec3 uL1; uniform vec3 uC1;
+uniform vec3 uL2; uniform vec3 uC2;
+float band(float d){
+  if (d < 0.22) return 0.30;
+  if (d < 0.50) return 0.52;
+  if (d < 0.78) return 0.78;
+  return 1.0;
+}
+void main(){
+  vec3 n = normalize(vN);
+  if (uTwo > 0.5 && !gl_FrontFacing) n = -n;
+  vec3 V = normalize(uCam - vW);
+  float d0 = max(dot(n, uL0), 0.0);
+  float d1 = max(dot(n, uL1), 0.0);
+  float d2 = max(dot(n, uL2), 0.0);
+  vec3 light = uAmb + uC0 * band(d0) + uC1 * d1 * d1 + uC2 * d2;
+  vec3 c = uColor * light;
+  float fr = pow(1.0 - abs(dot(n, V)), 3.0);
+  c += uFres * fr;
+  gl_FragColor = vec4(min(c, vec3(1.0)), uOpacity);
+}`;
+  const VS_FLAT = `
+attribute vec3 aPos; attribute vec3 aCol;
+uniform mat4 uProj, uView, uWorld;
+varying vec3 vC;
+void main(){ vC = aCol; gl_Position = uProj * uView * uWorld * vec4(aPos, 1.0); }`;
+  const FS_FLAT = PREC + `
+varying vec3 vC;
+uniform vec3 uColor; uniform float uOpacity; uniform float uUseVC;
+void main(){
+  vec3 c = uUseVC > 0.5 ? vC : uColor;
+  gl_FragColor = vec4(c, uOpacity);
+}`;
+  const VS_POINTS = `
+attribute vec3 aPos; attribute vec3 aCol;
+uniform mat4 uProj, uView, uWorld;
+uniform float uSize, uScale;
+varying vec3 vC;
+void main(){
+  vec4 mv = uView * uWorld * vec4(aPos, 1.0);
+  gl_PointSize = uSize * uScale / max(0.1, -mv.z);
+  gl_Position = uProj * mv;
+  vC = aCol;
+}`;
+  const FS_POINTS = PREC + `
+varying vec3 vC; uniform float uOpacity;
+void main(){
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0) discard;
+  float a = (1.0 - r); a *= a * uOpacity;
+  gl_FragColor = vec4(vC, a);
+}`;
+  const VS_HALO = `
+attribute vec3 aPos;
+uniform mat4 uProj, uView, uWorld;
+varying vec2 vP;
+void main(){ vP = aPos.xy; gl_Position = uProj * uView * uWorld * vec4(aPos, 1.0); }`;
+  const FS_HALO = PREC + `
+varying vec2 vP; uniform float uOpacity;
+void main(){
+  float r = length(vP);
+  vec3 c = mix(vec3(1.0, 0.47, 0.75), vec3(0.55, 0.35, 1.0), smoothstep(0.0, 0.75, r));
+  float a = 1.0 - smoothstep(0.1, 1.0, r);
+  a = pow(a, 1.6) * uOpacity;
+  gl_FragColor = vec4(c, a);
+}`;
+
+  function compile(gl, vsSrc, fsSrc) {
+    const mk = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS))
+        throw new Error('Shader: ' + gl.getShaderInfoLog(s));
+      return s;
+    };
+    const p = gl.createProgram();
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS))
+      throw new Error('Link: ' + gl.getProgramInfoLog(p));
+    return { prog: p, u: {}, a: {} };
+  }
+  const U = (gl, P, name) => {
+    if (!(name in P.u)) P.u[name] = gl.getUniformLocation(P.prog, name);
+    return P.u[name];
+  };
+  const A = (gl, P, name) => {
+    if (!(name in P.a)) P.a[name] = gl.getAttribLocation(P.prog, name);
+    return P.a[name];
+  };
+
+  class WebGLRenderer {
+    constructor() {
+      const canvas = document.createElement('canvas');
+      const opts = { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true };
+      const gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+      if (!gl) throw new Error('WebGL недоступен');
+      this.domElement = canvas; this.gl = gl;
+      this._pr = 1; this._w = 300; this._h = 150;
+      this.info = { render: { triangles: 0 } };
+      this._ext32 = gl.getExtension('OES_element_index_uint');
+      this._geo = new Map();
+      this._enabled = new Set();
+      this._view = new Matrix4();
+      this.P = {
+        lit: compile(gl, VS_LIT, FS_LIT),
+        flat: compile(gl, VS_FLAT, FS_FLAT),
+        points: compile(gl, VS_POINTS, FS_POINTS),
+        halo: compile(gl, VS_HALO, FS_HALO),
+      };
+      gl.clearColor(0, 0, 0, 0);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+    }
+    setPixelRatio(p) { this._pr = p; this.setSize(this._w, this._h); }
+    setSize(w, h) {
+      this._w = w; this._h = h;
+      this.domElement.width = Math.max(1, Math.round(w * this._pr));
+      this.domElement.height = Math.max(1, Math.round(h * this._pr));
+    }
+    setClearColor() {}
+    _record(geo) {
+      const gl = this.gl;
+      let rec = this._geo.get(geo);
+      if (rec && !geo._dirty) {
+        for (const name in geo.attributes) {
+          const attr = geo.attributes[name];
+          if (attr.needsUpdate && rec.attrs[name]) {
+            gl.bindBuffer(gl.ARRAY_BUFFER, rec.attrs[name].buffer);
+            gl.bufferData(gl.ARRAY_BUFFER, attr.array, gl.DYNAMIC_DRAW);
+            attr.needsUpdate = false;
+          }
+        }
+        return rec;
+      }
+      if (rec) this._deleteRec(rec);
+      rec = { attrs: {}, idx: null, wire: null };
+      for (const name in geo.attributes) {
+        const attr = geo.attributes[name];
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, attr.array, gl.DYNAMIC_DRAW);
+        rec.attrs[name] = { buffer, size: attr.itemSize, count: attr.count };
+        attr.needsUpdate = false;
+      }
+      if (geo.index && geo.index.length) {
+        let max = 0; for (const i of geo.index) if (i > max) max = i;
+        const use32 = max > 65535 && this._ext32;
+        const arr = use32 ? new Uint32Array(geo.index) : new Uint16Array(geo.index);
+        const buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+        rec.idx = { buffer, count: arr.length, type: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      }
+      geo._dirty = false;
+      geo._disposeCb = (g) => { const r = this._geo.get(g); if (r) { this._deleteRec(r); this._geo.delete(g); } };
+      this._geo.set(geo, rec);
+      return rec;
+    }
+    _deleteRec(rec) {
+      const gl = this.gl;
+      for (const k in rec.attrs) gl.deleteBuffer(rec.attrs[k].buffer);
+      if (rec.idx) gl.deleteBuffer(rec.idx.buffer);
+      if (rec.wire) gl.deleteBuffer(rec.wire.buffer);
+    }
+    _wire(geo, rec) {
+      if (rec.wire) return rec.wire;
+      const gl = this.gl, I = geo.index, edges = [];
+      for (let i = 0; i < I.length; i += 3) {
+        edges.push(I[i], I[i + 1], I[i + 1], I[i + 2], I[i + 2], I[i]);
+      }
+      let max = 0; for (const i of edges) if (i > max) max = i;
+      const use32 = max > 65535 && this._ext32;
+      const arr = use32 ? new Uint32Array(edges) : new Uint16Array(edges);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, arr, gl.STATIC_DRAW);
+      rec.wire = { buffer, count: arr.length, type: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+      return rec.wire;
+    }
+    _bind(P, name, buffer, size) {
+      const gl = this.gl, loc = A(gl, P, name);
+      if (loc < 0) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+      this._enabled.add(loc);
+    }
+    _constAttr(P, name) {
+      const gl = this.gl, loc = A(gl, P, name);
+      if (loc < 0) return;
+      if (this._enabled.has(loc)) { gl.disableVertexAttribArray(loc); this._enabled.delete(loc); }
+      gl.vertexAttrib3f(loc, 1, 1, 1);
+    }
+    _clearAttribs() {
+      const gl = this.gl;
+      for (const loc of this._enabled) gl.disableVertexAttribArray(loc);
+      this._enabled.clear();
+    }
+    render(scene, camera) {
+      const gl = this.gl;
+      this.info.render.triangles = 0;
+      scene.updateWorld(null);
+      this._view.identity();
+      const ve = this._view.elements;
+      ve[12] = -camera.position.x; ve[13] = -camera.position.y; ve[14] = -camera.position.z;
+
+      const opaque = [], trans = [];
+      const amb = [0, 0, 0], dirs = [];
+      const collect = (o) => {
+        if (!o.visible) return;
+        if (o.isAmbient) {
+          amb[0] += o.color.r * o.intensity; amb[1] += o.color.g * o.intensity; amb[2] += o.color.b * o.intensity;
+        } else if (o.isDirectional) {
+          const d = o.position.clone().normalize();
+          dirs.push({ d, c: [o.color.r * o.intensity, o.color.g * o.intensity, o.color.b * o.intensity] });
+        } else if (o.isMesh && o.geometry) {
+          (o.material.transparent ? trans : opaque).push(o);
+        }
+        for (const c of o.children) collect(c);
+      };
+      collect(scene);
+      opaque.sort((a, b) => a.renderOrder - b.renderOrder);
+      trans.sort((a, b) => a.renderOrder - b.renderOrder);
+      while (dirs.length < 3) dirs.push({ d: new Vector3(0, 1, 0), c: [0, 0, 0] });
+
+      gl.viewport(0, 0, this.domElement.width, this.domElement.height);
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const draw = (o) => {
+        const geo = o.geometry, mat = o.material;
+        const rec = this._record(geo);
+        const pos = rec.attrs.position;
+        if (!pos || pos.count === 0) return;
+
+        const isPoints = o.isPoints, isLines = o.isLineSegments;
+        const wire = !isPoints && !isLines && mat.wireframe && rec.idx;
+        let P;
+        if (isPoints) P = this.P.points;
+        else if (mat.type === 'halo') P = this.P.halo;
+        else if (isLines || wire || mat.type !== 'toon') P = this.P.flat;
+        else P = this.P.lit;
+
+        gl.useProgram(P.prog);
+        this._clearAttribs();
+        gl.uniformMatrix4fv(U(gl, P, 'uProj'), false, camera._proj);
+        gl.uniformMatrix4fv(U(gl, P, 'uView'), false, ve);
+        gl.uniformMatrix4fv(U(gl, P, 'uWorld'), false, o.world.elements);
+
+        if (P === this.P.lit) {
+          gl.uniform3f(U(gl, P, 'uColor'), mat.color.r, mat.color.g, mat.color.b);
+          gl.uniform1f(U(gl, P, 'uOpacity'), mat.opacity);
+          gl.uniform1f(U(gl, P, 'uTwo'), mat.side === DoubleSide ? 1 : 0);
+          gl.uniform3f(U(gl, P, 'uAmb'), amb[0], amb[1], amb[2]);
+          gl.uniform3f(U(gl, P, 'uCam'), camera.position.x, camera.position.y, camera.position.z);
+          const fr = mat.fresnel || [0, 0, 0];
+          gl.uniform3f(U(gl, P, 'uFres'), fr[0], fr[1], fr[2]);
+          for (let i = 0; i < 3; i++) {
+            gl.uniform3f(U(gl, P, 'uL' + i), dirs[i].d.x, dirs[i].d.y, dirs[i].d.z);
+            gl.uniform3f(U(gl, P, 'uC' + i), dirs[i].c[0], dirs[i].c[1], dirs[i].c[2]);
+          }
+          this._bind(P, 'aPos', pos.buffer, 3);
+          if (rec.attrs.normal) this._bind(P, 'aNor', rec.attrs.normal.buffer, 3);
+          else this._constAttr(P, 'aNor');
+        } else if (P === this.P.points) {
+          gl.uniform1f(U(gl, P, 'uSize'), mat.size);
+          gl.uniform1f(U(gl, P, 'uScale'), this.domElement.height * 0.5 * camera.zoom);
+          gl.uniform1f(U(gl, P, 'uOpacity'), mat.opacity);
+          this._bind(P, 'aPos', pos.buffer, 3);
+          if (rec.attrs.color) this._bind(P, 'aCol', rec.attrs.color.buffer, 3);
+          else this._constAttr(P, 'aCol');
+        } else if (P === this.P.halo) {
+          gl.uniform1f(U(gl, P, 'uOpacity'), mat.opacity);
+          this._bind(P, 'aPos', pos.buffer, 3);
+        } else {
+          const useVC = mat.vertexColors && rec.attrs.color;
+          gl.uniform3f(U(gl, P, 'uColor'), mat.color.r, mat.color.g, mat.color.b);
+          gl.uniform1f(U(gl, P, 'uOpacity'), mat.opacity);
+          gl.uniform1f(U(gl, P, 'uUseVC'), useVC ? 1 : 0);
+          this._bind(P, 'aPos', pos.buffer, 3);
+          if (useVC) this._bind(P, 'aCol', rec.attrs.color.buffer, 3);
+          else this._constAttr(P, 'aCol');
+        }
+
+        if (mat.depthTest) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(!!mat.depthWrite);
+        if (mat.transparent) {
+          gl.enable(gl.BLEND);
+          if (mat.blending === AdditiveBlending) gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ONE, gl.ONE);
+          else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        } else gl.disable(gl.BLEND);
+        if (mat.polygonOffset) {
+          gl.enable(gl.POLYGON_OFFSET_FILL);
+          gl.polygonOffset(mat.polygonOffsetFactor, mat.polygonOffsetUnits);
+        } else gl.disable(gl.POLYGON_OFFSET_FILL);
+
+        if (isPoints) {
+          gl.drawArrays(gl.POINTS, 0, pos.count);
+        } else if (isLines) {
+          gl.drawArrays(gl.LINES, 0, pos.count);
+        } else if (wire) {
+          const w = this._wire(geo, rec);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, w.buffer);
+          gl.drawElements(gl.LINES, w.count, w.type, 0);
+        } else if (rec.idx) {
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, rec.idx.buffer);
+          gl.drawElements(gl.TRIANGLES, rec.idx.count, rec.idx.type, 0);
+          this.info.render.triangles += rec.idx.count / 3;
+        }
+      };
+      for (const o of opaque) draw(o);
+      for (const o of trans) draw(o);
+      gl.depthMask(true);
+    }
+  }
+
+  function SphereGeometry(r) {
+    const g = new GeoBuilder();
+    addBall(g, new Vector3(0, 0, 0), r);
+    return g.geometry();
+  }
+
+  return {
+    Vector3, Quaternion, Matrix4, Color,
+    BufferGeometry, BufferAttribute, Float32BufferAttribute,
+    Scene, Group, Mesh, LineSegments, Points,
+    AmbientLight, DirectionalLight, PerspectiveCamera, WebGLRenderer,
+    MeshToonMaterial, MeshBasicMaterial, LineBasicMaterial, PointsMaterial, HaloMaterial,
+    SphereGeometry, DoubleSide, AdditiveBlending, MathUtils,
+  };
+})();
 
 /* ============================================================
  * 1. ЯДРО ГЕОМЕТРИИ
@@ -484,8 +1094,6 @@ const ease = (t) => t * t * (3 - 2 * t);
 const widthProfile = (t, tip, exp = 0.85) =>
   (1 - tip) * Math.pow(Math.max(0, Math.sin(Math.PI * t)), exp) + tip * t;
 
-/* Цепочка из n кубических сегментов: 3n+1 точек.
-   Якоря расставляет пресет/ползунки, ручки — автоматически, коллинеарно (G1). */
 function buildChain(s, spec) {
   const n = s.segments;
   const len = s.length * (spec.len ?? 1);
@@ -542,7 +1150,6 @@ function evalChain(pts, t) {
   return [w0*p0[0]+w1*p1[0]+w2*p2[0]+w3*p3[0], w0*p0[1]+w1*p1[1]+w2*p2[1]+w3*p3[1]];
 }
 
-/* Спецификации прядей текущей причёски */
 function strandSpecs(s) {
   const specs = [], rng = mulberry32(s.seed | 0), P = s.part;
   if (s.preset === 'straight') {
@@ -640,38 +1247,31 @@ function buildStrandGeometry(spec, s, ball, Q) {
 /* ============================================================
  * 4. СЦЕНА
  * ============================================================ */
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setClearColor(0x000000, 0);
+const renderer = new THREE.WebGLRenderer();
 document.getElementById('gl').appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  document.getElementById('boot-error').hidden = false;
+});
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 camera.position.set(0, 0, 6);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-const key = new THREE.DirectionalLight(0xfff0e4, 1.5); key.position.set(-2.5, 3, 4); scene.add(key);
-const rim = new THREE.DirectionalLight(0x86a8ff, 1.2); rim.position.set(2.5, 2, -3.5); scene.add(rim);
-const fill = new THREE.DirectionalLight(0xff9fd0, 0.45); fill.position.set(3, -1.5, 2.5); scene.add(fill);
+scene.add(new THREE.AmbientLight(0xffffff, 0.48));
+const key = new THREE.DirectionalLight(0xfff0e4, 0.8); key.position.set(-2.5, 3, 4); scene.add(key);
+const rimL = new THREE.DirectionalLight(0x86a8ff, 0.55); rimL.position.set(2.5, 2, -3.5); scene.add(rimL);
+const fill = new THREE.DirectionalLight(0xff9fd0, 0.25); fill.position.set(3, -1.5, 2.5); scene.add(fill);
 
-const gradient = new THREE.DataTexture(new Uint8Array([80, 130, 195, 255]), 4, 1, THREE.RedFormat);
-gradient.minFilter = gradient.magFilter = THREE.NearestFilter;
-gradient.needsUpdate = true;
-
-function radialTexture(size, stops) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
-  for (const [o, col] of stops) g.addColorStop(o, col);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
-  return new THREE.CanvasTexture(c);
-}
-
-/* Гало-подложка за головой */
-const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-  map: radialTexture(256, [[0,'rgba(255,120,190,.85)'],[.45,'rgba(140,90,255,.28)'],[1,'rgba(140,90,255,0)']]),
-  transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending,
+/* Гало-подложка за головой (процедурный градиент в шейдере) */
+const haloGeo = new THREE.BufferGeometry();
+haloGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0], 3));
+haloGeo.setIndex([0,1,2, 0,2,3]);
+const halo = new THREE.Mesh(haloGeo, new THREE.HaloMaterial({
+  transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending,
 }));
-halo.position.set(0, .15, -2.6); halo.scale.set(5.2, 5.2, 1);
+halo.position.set(0, 0.15, -2.6); halo.scale.set(2.6, 2.6, 1);
+halo.renderOrder = -2;
 scene.add(halo);
 
 /* Пыльца-атмосфера */
@@ -692,11 +1292,10 @@ const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(pBase.slice(), 3));
 pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
 const dust = new THREE.Points(pGeo, new THREE.PointsMaterial({
-  size: .085, map: radialTexture(64, [[0,'rgba(255,255,255,1)'],[.4,'rgba(255,255,255,.5)'],[1,'rgba(255,255,255,0)']]),
-  transparent: true, opacity: .8, depthWrite: false, blending: THREE.AdditiveBlending,
-  vertexColors: true, sizeAttenuation: true,
+  size: 0.11, transparent: true, opacity: 0.8, depthWrite: false,
+  blending: THREE.AdditiveBlending, vertexColors: true,
 }));
-dust.frustumCulled = false;
+dust.renderOrder = -1;
 const atmoGroup = new THREE.Group(); atmoGroup.add(dust); scene.add(atmoGroup);
 function updateParticles(t) {
   const a = pGeo.getAttribute('position');
@@ -711,12 +1310,14 @@ const head = new THREE.Group();
 head.position.set(0, 0.18, 0);
 scene.add(head);
 
-const headMat = new THREE.MeshToonMaterial({ color: COLORS.gray, gradientMap: gradient });
+const headMat = new THREE.MeshToonMaterial({ color: COLORS.gray });
+headMat.fresnel = [0.05, 0.04, 0.09];
 const hairMat = new THREE.MeshToonMaterial({
-  color: '#c0aee8', gradientMap: gradient, side: THREE.DoubleSide,
-  transparent: true, opacity: .9, depthWrite: false,
+  color: '#c0aee8', side: THREE.DoubleSide,
+  transparent: true, opacity: 0.9, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
 });
+hairMat.fresnel = [0.16, 0.09, 0.28];
 const outlineMat = new THREE.MeshBasicMaterial({ color: COLORS.hairOutline, transparent: true, opacity: 1, depthWrite: false });
 
 const sphereMesh = new THREE.Mesh(undefined, headMat);
@@ -728,24 +1329,24 @@ const hairGroup = new THREE.Group();
 head.add(sphereMesh, redMesh, blueMesh, hairGroup, outlineMesh);
 let hairMeshes = [];
 
-/* Отладочный слой: точки/ручки кривой */
+/* Отладочный слой: точки/ручки кривой (слитые сферы — без инстансинга) */
 const dbgGroup = new THREE.Group(); head.add(dbgGroup);
 const dbgLines = new THREE.LineSegments(new THREE.BufferGeometry(),
-  new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .95, depthTest: false }));
-dbgLines.renderOrder = 6; dbgLines.frustumCulled = false;
-const anchorInst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 12, 8),
-  new THREE.MeshBasicMaterial({ color: COLORS.amber, depthTest: false, transparent: true, opacity: .95 }), 64);
-const handleInst = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7),
-  new THREE.MeshBasicMaterial({ color: COLORS.handle, depthTest: false, transparent: true, opacity: .9 }), 128);
-anchorInst.renderOrder = handleInst.renderOrder = 6;
-anchorInst.frustumCulled = handleInst.frustumCulled = false;
-anchorInst.count = handleInst.count = 0;
-dbgGroup.add(dbgLines, anchorInst, handleInst);
+  new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .95, depthTest: false, depthWrite: false }));
+dbgLines.renderOrder = 6;
+const anchorMesh = new THREE.Mesh(undefined,
+  new THREE.MeshBasicMaterial({ color: COLORS.amber, depthTest: false, depthWrite: false, transparent: true, opacity: .95 }));
+const handleMesh = new THREE.Mesh(undefined,
+  new THREE.MeshBasicMaterial({ color: COLORS.handle, depthTest: false, depthWrite: false, transparent: true, opacity: .9 }));
+anchorMesh.renderOrder = handleMesh.renderOrder = 6;
+dbgGroup.add(dbgLines, anchorMesh, handleMesh);
 
 /* Маркеры подгонки */
-const markerGeo = new THREE.SphereGeometry(0.035, 16, 12);
+const markerGeo = new THREE.SphereGeometry(0.035);
 const markers = [0xff5c93, 0xff5c93, 0x3d7bff].map((c) => {
-  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: c, transparent: true, depthTest: false }));
+  const m = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({
+    color: c, transparent: true, depthTest: false, depthWrite: false,
+  }));
   m.renderOrder = 4; m.visible = false; head.add(m); return m;
 });
 
@@ -897,7 +1498,6 @@ function rebuildHead() {
   updateMarkers();
 }
 
-const _M = new THREE.Matrix4(), _Q = new THREE.Quaternion(), _S = new THREE.Vector3(), _P = new THREE.Vector3();
 const cAccent = new THREE.Color(COLORS.accent), cHandle = new THREE.Color(COLORS.handle);
 
 function rebuildHair() {
@@ -906,8 +1506,8 @@ function rebuildHair() {
   for (const m of hairMeshes) { hairGroup.remove(m); m.geometry.dispose(); }
   hairMeshes = [];
   const ob = new GeoBuilder();
+  const anchorB = new GeoBuilder(), handleB = new GeoBuilder();
   const dbgPos = [], dbgCol = [];
-  let ai = 0, hi = 0;
   for (const spec of specs) {
     const { geo, loop, chain } = buildStrandGeometry(spec, state, ball, Q);
     const mesh = new THREE.Mesh(geo, hairMat);
@@ -934,14 +1534,14 @@ function rebuildHair() {
             H2 = tf(chain[i0+2], (i0+2)/den), B = tf(chain[i0+3], (i0+3)/den);
       dbgPos.push(A.x,A.y,A.z,H1.x,H1.y,H1.z, B.x,B.y,B.z,H2.x,H2.y,H2.z);
       for (let q = 0; q < 4; q++) dbgCol.push(cHandle.r, cHandle.g, cHandle.b);
-      if (ai < 64) { _M.compose(_P.copy(A), _Q, _S.setScalar(.024)); anchorInst.setMatrixAt(ai++, _M); }
-      if (ai < 64 && k === nSeg-1) { _M.compose(_P.copy(B), _Q, _S.setScalar(.024)); anchorInst.setMatrixAt(ai++, _M); }
-      if (hi < 126) { _M.compose(_P.copy(H1), _Q, _S.setScalar(.015)); handleInst.setMatrixAt(hi++, _M); }
-      if (hi < 126) { _M.compose(_P.copy(H2), _Q, _S.setScalar(.015)); handleInst.setMatrixAt(hi++, _M); }
+      addBall(anchorB, A, .024);
+      if (k === nSeg - 1) addBall(anchorB, B, .024);
+      addBall(handleB, H1, .015);
+      addBall(handleB, H2, .015);
     }
   }
-  anchorInst.count = ai; anchorInst.instanceMatrix.needsUpdate = true;
-  handleInst.count = hi; handleInst.instanceMatrix.needsUpdate = true;
+  anchorMesh.geometry?.dispose(); anchorMesh.geometry = anchorB.geometry();
+  handleMesh.geometry?.dispose(); handleMesh.geometry = handleB.geometry();
   outlineMesh.geometry?.dispose();
   outlineMesh.geometry = ob.geometry();
   outlineMesh.visible = state.outlineW > 0.0005;
@@ -962,6 +1562,7 @@ function applyStyle() {
   redMesh.visible = blueMesh.visible = state.guides;
   dbgGroup.visible = state.showPoints;
   atmoGroup.visible = state.particles;
+  halo.visible = state.particles;
   dirty = true;
 }
 function applyQuality() {
@@ -1638,7 +2239,7 @@ function tick(now) {
   if (state.particles) {
     updateParticles(now * .001);
     const k = 1 + .03 * Math.sin(now * .0006);
-    halo.scale.set(5.2 * k, 5.2 * k, 1);
+    halo.scale.set(2.6 * k, 2.6 * k, 1);
     anim = true;
   }
   if (headDirty) { headDirty = false; rebuildHead(); anim = true; }
@@ -1668,6 +2269,11 @@ resize();
 requestAnimationFrame(tick);
 setTimeout(() => toast('Шторка · 2 сегмента · 7 точек Безье — точки видны в сцене', 'info'), 700);
 window.__HANAE_OK = true;
+
+} catch (err) {
+  console.error(err);
+  document.getElementById('boot-error').hidden = false;
+}
 </script>
 </body>
 </html>
