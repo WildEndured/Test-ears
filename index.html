@@ -31,7 +31,6 @@
     .legend{font-size:10px;max-width:62%}
   }
 
-  /* ---------- СЦЕНА ---------- */
   .stage{position:relative;overflow:hidden;min-width:0;min-height:0;
     background:
       radial-gradient(1100px 750px at 28% 18%, #4b2557 0%, transparent 60%),
@@ -83,11 +82,11 @@
   .toast[data-kind="err"]{border-left-color:var(--red)}
 
   .boot-error{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:rgba(20,10,26,.8)}
-  .boot-error .card{background:var(--surface);border-radius:16px;padding:22px 26px;max-width:340px;text-align:center}
+  .boot-error .card{background:var(--surface);border-radius:16px;padding:22px 26px;max-width:420px;text-align:center}
   .boot-error h2{margin:0 0 8px;font-size:16px}
-  .boot-error p{margin:0 0 14px;font-size:13px;color:var(--ink2)}
+  .boot-error p{margin:0 0 14px;font-size:13px;color:var(--ink2);word-break:break-word}
+  .boot-error code{font:600 11.5px/1.4 var(--font-m);background:#fbe9f3;padding:2px 5px;border-radius:5px;color:var(--accent-ink)}
 
-  /* ---------- ПАНЕЛЬ ---------- */
   .panel{background:var(--bg);padding:14px 18px 22px;overflow-y:auto;min-height:0;
     scrollbar-width:thin;scrollbar-color:var(--accent) #fbe9f3}
   .panel::-webkit-scrollbar{width:10px}
@@ -209,14 +208,14 @@
     <div class="boot-error" id="boot-error" hidden>
       <div class="card">
         <h2>Не удалось запустить сцену</h2>
-        <p>Браузер не дал контекст Canvas 2D. Обновите страницу или откройте её в другом браузере — интернет и WebGL не нужны.</p>
+        <p id="boot-error-msg">Проверьте консоль браузера (DevTools → Console) для подробностей.</p>
         <button class="btn" onclick="location.reload()">Перезагрузить</button>
       </div>
     </div>
   </main>
 
   <aside class="panel" id="panel">
-    <div class="panel-head"><h2>Параметры</h2><span class="ver">v9 · canvas2d</span></div>
+    <div class="panel-head"><h2>Параметры</h2><span class="ver">v10 · canvas2d</span></div>
 
     <section class="sec">
       <h3>Ракурс</h3>
@@ -285,7 +284,24 @@
 
 <script>
 'use strict';
-try {
+
+/* ============================================================
+ * ЕДИНАЯ ТОЧКА ВХОДА — с безопасной диагностикой
+ * ============================================================ */
+function showBootError(err) {
+  console.error('[HANAE] boot failure:', err);
+  const box = document.getElementById('boot-error');
+  const msg = document.getElementById('boot-error-msg');
+  if (!box || !msg) return;
+  const name = (err && err.name) || 'Error';
+  const text = (err && err.message) || String(err);
+  msg.innerHTML = `Ошибка запуска: <code>${name}</code> — ${text}.<br>` +
+    'Откройте DevTools → Console для деталей. WebGL и интернет не требуются.';
+  box.hidden = false;
+}
+
+function boot() {
+  try {
 
 /* ============================================================
  * 0. МАТЕМАТИКА — кватернионы и вращение векторов
@@ -334,7 +350,6 @@ class Quat {
     return 2 * Math.acos(Math.min(1, Math.abs(d)));
   }
 }
-/* Поворот вектора кватернионом: out = q * (x,y,z) */
 function rotV(q, x, y, z, out) {
   const tx = 2 * (q.y * z - q.z * y), ty = 2 * (q.z * x - q.x * z), tz = 2 * (q.x * y - q.y * x);
   out[0] = x + q.w * tx + q.y * tz - q.z * ty;
@@ -348,7 +363,6 @@ const hexRGB = (h) => {
   const n = parseInt(s, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 };
-/* Локальные «шаровые» координаты → экранные оси (x, z, -y) */
 const swiz = (p) => [p[0], p[2], -p[1]];
 
 /* ============================================================
@@ -364,7 +378,8 @@ const makeBall = ({ cut, r0, top = 1, back = 1 }) => {
   };
 };
 
-/* Сфера головы: сетка четырёхугольников + два «уха»-среза веером */
+/* Сфера головы + «уши»-срезы. Уши — треугольники-веера (записаны как квады
+ * с повторенной вершиной, чтобы один пайплайн обрабатывал всё). */
 function buildHeadGeo(p) {
   const ball = makeBall(p), { width, cut, r0 } = ball;
   const SEG_A = 36, SEG_R = 56, a0 = Math.acos(r0);
@@ -383,20 +398,27 @@ function buildHeadGeo(p) {
     const j2 = (j + 1) % SEG_R;
     quads.push(rows[i][j], rows[i][j2], rows[i + 1][j2], rows[i + 1][j]);
   }
+  /* Уши: центр + веер треугольников вокруг rim. Квад задаём с повторением
+   * третьей вершины — вырожденный треугольник, зато геометрия корректная. */
   for (const sx of [1, -1]) {
-    const c = pos.length / 3; pos.push(sx * cut, 0, 0);
+    const c = pos.length / 3;
+    const centerSwiz = swiz(ball.stretch(sx * cut, 0, 0));
+    pos.push(centerSwiz[0], centerSwiz[1], centerSwiz[2]);
     const ring = [];
     for (let j = 0; j < SEG_R; j++) {
       const t = (j / SEG_R) * Math.PI * 2;
       const q = swiz(ball.stretch(sx * cut, r0 * Math.cos(t), r0 * Math.sin(t)));
       ring.push(pos.length / 3); pos.push(q[0], q[1], q[2]);
     }
-    for (let j = 0; j < SEG_R; j++) quads.push(c, ring[j], ring[(j + 1) % SEG_R], ring[(j + 1) % SEG_R]);
+    for (let j = 0; j < SEG_R; j++) {
+      const a = ring[j], b = ring[(j + 1) % SEG_R];
+      /* c, a, b, b — валидный треугольник-веер, повторенный как квад */
+      quads.push(c, a, b, b);
+    }
   }
   return { pos: new Float32Array(pos), quads: new Uint32Array(quads) };
 }
 
-/* Каркас: полилинии (рисуются штрихом, без трубчатой геометрии) */
 function buildGuides(p) {
   const ball = makeBall(p), { width, cut, r0, stretch } = ball;
   const zEye = p.eye * r0, zHair = p.forehead * r0, zNose = -r0;
@@ -444,7 +466,7 @@ function buildGuides(p) {
 }
 
 /* ============================================================
- * 2. ВОЛОСЫ — составные кубические кривые Безье (G1)
+ * 2. ВОЛОСЫ — составные кубические Безье (G1)
  * ============================================================ */
 const mulberry32 = (a) => () => {
   a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -661,14 +683,18 @@ const plural = (n, a, b, c) => { const m = n % 10, h = n % 100;
   return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
 /* ============================================================
- * 4. ПРОГРАММНЫЙ РЕНДЕР (Canvas 2D)
- *    Painter's algorithm: 64 глубинных корзины, внутри —
- *    батчи по квантованному toon-оттенку (один fill на оттенок).
+ * 4. РЕНДЕР
  * ============================================================ */
+const glHost = document.getElementById('gl');
+if (!glHost) throw new Error('#gl не найден в DOM — проверьте разметку');
+
 const canvas = document.createElement('canvas');
-const ctx = canvas.getContext('2d', { alpha: true });
-if (!ctx) throw new Error('Canvas 2D недоступен');
-document.getElementById('gl').appendChild(canvas);
+let ctx = null;
+try {
+  ctx = canvas.getContext('2d', { alpha: true }) || canvas.getContext('2d');
+} catch (e) { /* fallthrough */ }
+if (!ctx) throw new Error('getContext("2d") вернул null (Canvas 2D недоступен)');
+glHost.appendChild(canvas);
 
 const DIST = 6, NEED_H = 3.6, NEED_W = 2.6, ZMIN = .3, ZMAX = 6;
 const clampZoom = (z) => clamp(z, ZMIN, ZMAX);
@@ -678,7 +704,6 @@ const headQ = new Quat();
 const headPos = { x: 0, y: .18 };
 let camZoom = 1;
 
-/* Освещение (фиксированное в мире, голова вращается) */
 const norm3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
 const L0 = norm3(-2.5, 3, 4), L1 = norm3(2.5, 2, -3.5), L2 = norm3(3, -1.5, 2.5);
 const AMB = [.44, .42, .47];
@@ -701,7 +726,6 @@ function makePalette(baseHex, fresnelAmt, fresnelTint) {
 let headPal = makePalette('#d8cfe4', .05, [.5, .45, .8]);
 let hairPal = makePalette(state.hairColor, .2, [.75, .6, 1]);
 
-/* Корзины глубины */
 const NB = 64, Z_LO = -2.6, Z_SPAN = 5.2;
 const buckets = Array.from({ length: NB }, () => ({
   head: new Map(), hair: new Map(), gr: [], gb: [], ol: [],
@@ -720,7 +744,6 @@ const batchArr = (map, key) => {
   return a;
 };
 
-/* Геометрия + скретч-буферы */
 let headGeo = null, headWorld = null, headScreen = null;
 let guideLines = [];
 let strands = [];
@@ -744,8 +767,6 @@ function transform(pos, world, screen, K, cx, cy) {
     screen[i2 + 1] = cy - wy * K / d;
   }
 }
-
-/* Тень грани → индекс палитры; nz — для френеля */
 function shadeIdx(nx, ny, nz, hair) {
   const d0 = Math.max(0, nx * L0[0] + ny * L0[1] + nz * L0[2]);
   const band = d0 < .22 ? 0 : d0 < .5 ? 1 : d0 < .78 ? 2 : 3;
@@ -757,8 +778,6 @@ function shadeIdx(nx, ny, nz, hair) {
   const fillQ = Math.min(2, (d2 * 3) | 0);
   return (band * 4 + rimQ) * 3 + fillQ;
 }
-
-/* Четырёхугольник в батч: выравнивание обхода + микро-расширение против швов */
 function pushQuad(arr, screen, a, b, c, d) {
   const a2 = a * 2, b2 = b * 2, c2 = c * 2, d2 = d * 2;
   const ax = screen[a2], ay = screen[a2 + 1], bx = screen[b2], by = screen[b2 + 1];
@@ -770,195 +789,7 @@ function pushQuad(arr, screen, a, b, c, d) {
   else arr.push(ex(ax), ey(ay), ex(dx), ey(dy), ex(cx), ey(cy), ex(bx), ey(by));
 }
 
-function bucketFaces(world, screen, quads, map, cull, hair, bias) {
-  for (let k = 0; k < quads.length; k += 4) {
-    const a = quads[k], b = quads[k + 1], c = quads[k + 2], d = quads[k + 3];
-    const a3 = a * 3, b3 = b * 3, c3 = c * 3, d3 = d * 3;
-    const e1x = world[c3] - world[a3], e1y = world[c3 + 1] - world[a3 + 1], e1z = world[c3 + 2] - world[a3 + 2];
-    const e2x = world[d3] - world[b3], e2y = world[d3 + 1] - world[b3 + 1], e2z = world[d3 + 2] - world[b3 + 2];
-    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-    const mx = (world[a3] + world[b3] + world[c3] + world[d3]) * .25;
-    const my = (world[a3 + 1] + world[b3 + 1] + world[c3 + 1] + world[d3 + 1]) * .25;
-    const mz = (world[a3 + 2] + world[b3 + 2] + world[c3 + 2] + world[d3 + 2]) * .25;
-    const facing = nx * -mx + ny * -my + nz * (DIST - mz);
-    if (cull && facing <= 0) continue;
-    if (facing < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    const l = Math.hypot(nx, ny, nz) || 1;
-    const idx = shadeIdx(nx / l, ny / l, nz / l, hair);
-    pushQuad(batchArr(map.get ? map : map, idx) ?? map, screen, a, b, c, d);
-    drawnFaces++;
-  }
-}
-
-/* Полилиния → сегменты в корзины (со сдвигом к камере) */
-function bucketPolyline(world, screen, count, closed, target, bias) {
-  const last = closed ? count : count - 1;
-  for (let i = 0; i < last; i++) {
-    const j = (i + 1) % count, i3 = i * 3, j3 = j * 3, i2 = i * 2, j2 = j * 2;
-    const z = (world[i3 + 2] + world[j3 + 2]) * .5 + bias;
-    target[bucketOf(z)].push(screen[i2], screen[i2 + 1], screen[j2], screen[j2 + 1]);
-  }
-}
-
-/* Спрайты пылицы */
-const dustSprites = ['#ff6fae', '#7fa8ff', '#ffc46f', '#b58cff'].map((col) => {
-  const c = document.createElement('canvas'); c.width = c.height = 32;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-  const [r, gg, b] = hexRGB(col);
-  grad.addColorStop(0, `rgba(255,255,255,.95)`);
-  grad.addColorStop(.35, `rgba(${r},${gg},${b},.55)`);
-  grad.addColorStop(1, `rgba(${r},${gg},${b},0)`);
-  g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
-  return c;
-});
-const P_COUNT = 90;
-const dust = [];
-for (let i = 0; i < P_COUNT; i++) dust.push({
-  x: (Math.random() * 2 - 1) * 4, y: (Math.random() * 2 - 1) * 2.6,
-  z: -0.8 - Math.random() * 2.4, ph: Math.random() * Math.PI * 2,
-  sp: .25 + Math.random() * .6, spr: (Math.random() * 4) | 0,
-});
-
-function renderFrame(now) {
-  const w = viewW, h = viewH, cx = w / 2, cy = h / 2;
-  const K = h * camZoom * DIST / visibleH;
-  ctx.setTransform(pixR, 0, 0, pixR, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  drawnFaces = 0;
-
-  /* Гало за головой */
-  if (state.particles) {
-    const pulse = 1 + .04 * Math.sin(now * .0006);
-    const hr = 2.5 * K / DIST * pulse;
-    const hx = cx + headPos.x * K / DIST, hy = cy - headPos.y * K / DIST;
-    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, hr);
-    g.addColorStop(0, 'rgba(255,120,190,.30)');
-    g.addColorStop(.5, 'rgba(140,90,255,.12)');
-    g.addColorStop(1, 'rgba(140,90,255,0)');
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = g;
-    ctx.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
-    /* Пыльца */
-    const t = now * .001;
-    ctx.globalAlpha = .8;
-    for (const p of dust) {
-      const wx = p.x + Math.cos(t * p.sp + p.ph) * .18;
-      const wy = p.y + Math.sin(t * p.sp * .8 + p.ph) * .26;
-      const d = DIST - p.z;
-      const sx = cx + wx * K / d, sy = cy - wy * K / d;
-      const size = .09 * K / d;
-      ctx.drawImage(dustSprites[p.spr], sx - size, sy - size, size * 2, size * 2);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-  }
-
-  /* Трансформация вершин */
-  transform(headGeo.pos, headWorld, headScreen, K, cx, cy);
-  for (const s of strands) transform(s.pos, s.world, s.screen, K, cx, cy);
-  for (const g of guideLines) transform(g.pts, g.world, g.screen, K, cx, cy);
-  if (dbgLines) transform(dbgLines.pos, dbgLines.world, dbgLines.screen, K, cx, cy);
-  if (dbgAnchors) transform(dbgAnchors, dbgAnchors._w, dbgAnchors._s, K, cx, cy);
-  if (dbgHandles) transform(dbgHandles, dbgHandles._w, dbgHandles._s, K, cx, cy);
-
-  /* Раскладка по корзинам */
-  resetBuckets();
-  for (let bi = 0; bi < NB; bi++) {
-    const b = buckets[bi];
-    bucketFacesWorld(headWorld, headScreen, headGeo.quads, b.head, true, false);
-    for (const s of strands) bucketFacesWorld(s.world, s.screen, s.quads, b.hair, false, true, bi);
-  }
-  if (state.guides) for (const g of guideLines) {
-    const count = g.pts.length / 3;
-    const targets = g.color === 'red' ? buckets.map((b) => b.gr) : buckets.map((b) => b.gb);
-    bucketPolylineFast(g, count, targets, .05);
-  }
-  if (state.outlineW > .0005) for (const s of strands) {
-    transform(s.outline, s.olWorld, s.olScreen, K, cx, cy);
-    bucketPolylineFast({ world: s.olWorld, screen: s.olScreen }, s.outline.length / 3, buckets.map((b) => b.ol), .07, true);
-  }
-
-  /* Отрисовка корзин: дальние → ближние */
-  const wire = state.wireframe;
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  for (let bi = 0; bi < NB; bi++) {
-    const b = buckets[bi];
-    const zb = Z_LO + (bi + .5) / NB * Z_SPAN;
-    const kd = K / Math.max(.25, DIST - zb);
-    if (wire) {
-      ctx.globalAlpha = .55; ctx.lineWidth = .7;
-      strokeBatches(b.head, headPal);
-      strokeBatches(b.hair, hairPal);
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.globalAlpha = 1;
-      fillBatches(b.head, headPal);
-      ctx.globalAlpha = state.opacity;
-      fillBatches(b.hair, hairPal);
-      ctx.globalAlpha = 1;
-    }
-    if (b.gr.length) { ctx.strokeStyle = '#f03e6e'; ctx.lineWidth = Math.max(1.1, .022 * kd); strokeSegs(b.gr); }
-    if (b.gb.length) { ctx.strokeStyle = '#3d7bff'; ctx.lineWidth = Math.max(1.1, .022 * kd); strokeSegs(b.gb); }
-    if (b.ol.length && state.outlineW > .0005) {
-      ctx.strokeStyle = state.outlineColor; ctx.lineWidth = Math.max(.8, 2 * state.outlineW * kd);
-      strokeSegs(b.ol);
-    }
-  }
-
-  /* Отладочный слой поверх всего */
-  if (state.showPoints && dbgLines) {
-    const S = dbgLines.screen, C = dbgLines.col;
-    ctx.lineWidth = 1.4; ctx.globalAlpha = .95;
-    for (let i = 0; i < S.length / 4; i++) {
-      ctx.strokeStyle = C[i] ? '#5d8dff' : '#ff4f93';
-      ctx.beginPath();
-      ctx.moveTo(S[i * 4], S[i * 4 + 1]); ctx.lineTo(S[i * 4 + 2], S[i * 4 + 3]);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    drawDots(dbgHandles, .015, '#5d8dff', K);
-    drawDots(dbgAnchors, .024, '#ffb454', K);
-  }
-  if (fitMode) {
-    const out = [0, 0, 0];
-    markerPts.forEach((p, i) => {
-      rotV(headQ, p[0], p[1], p[2], out);
-      const wx = out[0] + headPos.x, wy = out[1] + headPos.y, d = Math.max(.25, DIST - out[2]);
-      const sx = cx + wx * K / d, sy = cy - wy * K / d, r = Math.max(4, .035 * K / d);
-      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fillStyle = i < 2 ? '#ff5c93' : '#3d7bff'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-    });
-  }
-}
-
-/* Вариант bucketFaces с прямой записью в Map корзины */
-function bucketFacesWorld(world, screen, quads, map, cull, hair) {
-  for (let k = 0; k < quads.length; k += 4) {
-    const a = quads[k], b = quads[k + 1], c = quads[k + 2], d = quads[k + 3];
-    const a3 = a * 3, b3 = b * 3, c3 = c * 3, d3 = d * 3;
-    const e1x = world[c3] - world[a3], e1y = world[c3 + 1] - world[a3 + 1], e1z = world[c3 + 2] - world[a3 + 2];
-    const e2x = world[d3] - world[b3], e2y = world[d3 + 1] - world[b3 + 1], e2z = world[d3 + 2] - world[b3 + 2];
-    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-    const mx = (world[a3] + world[b3] + world[c3] + world[d3]) * .25;
-    const my = (world[a3 + 1] + world[b3 + 1] + world[c3 + 1] + world[d3 + 1]) * .25;
-    const mz = (world[a3 + 2] + world[b3 + 2] + world[c3 + 2] + world[d3 + 2]) * .25;
-    const facing = nx * -mx + ny * -my + nz * (DIST - mz);
-    if (cull && facing <= 0) continue;
-    if (facing < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    const l = Math.hypot(nx, ny, nz) || 1;
-    const idx = shadeIdx(nx / l, ny / l, nz / l, hair);
-    const bias = hair ? .012 : 0;
-    pushQuad(batchArr(map, idx), screen, a, b, c, d);
-    map._z = map._z || [];
-    /* глубина задаётся корзиной снаружи — здесь только индекс оттенка */
-    drawnFaces++;
-    /* сохраняем z последней грани не нужно: корзина выбрана вызывающей стороной */
-    void bias;
-  }
-}
-/* Переопределение: грани раскладываются по корзинам здесь */
+/* Единственная функция раскладки граней по корзинам */
 function bucketFacesToBuckets(world, screen, quads, key, cull, hair, bias) {
   for (let k = 0; k < quads.length; k += 4) {
     const a = quads[k], b = quads[k + 1], c = quads[k + 2], d = quads[k + 3];
@@ -977,15 +808,6 @@ function bucketFacesToBuckets(world, screen, quads, key, cull, hair, bias) {
     const bk = buckets[bucketOf(mz + bias)];
     pushQuad(batchArr(key === 'head' ? bk.head : bk.hair, idx), screen, a, b, c, d);
     drawnFaces++;
-  }
-}
-function bucketPolylineFast(g, count, targets, bias, closed = false) {
-  const last = closed ? count : count - 1;
-  const W = g.world, S = g.screen;
-  for (let i = 0; i < last; i++) {
-    const j = (i + 1) % count, i3 = i * 3, j3 = j * 3, i2 = i * 2, j2 = j * 2;
-    const z = (W[i3 + 2] + W[j3 + 2]) * .5 + bias;
-    targets[bucketOf(z)].push(S[i2], S[i2 + 1], S[j2], S[j2 + 1]);
   }
 }
 function pathQuads(arr) {
@@ -1035,6 +857,26 @@ function drawDots(pts, rWorld, color, K) {
     ctx.fill(); ctx.stroke();
   }
 }
+
+/* Пыльца */
+const dustSprites = ['#ff6fae', '#7fa8ff', '#ffc46f', '#b58cff'].map((col) => {
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  const [r, gg, b] = hexRGB(col);
+  grad.addColorStop(0, `rgba(255,255,255,.95)`);
+  grad.addColorStop(.35, `rgba(${r},${gg},${b},.55)`);
+  grad.addColorStop(1, `rgba(${r},${gg},${b},0)`);
+  g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+  return c;
+});
+const P_COUNT = 90;
+const dust = [];
+for (let i = 0; i < P_COUNT; i++) dust.push({
+  x: (Math.random() * 2 - 1) * 4, y: (Math.random() * 2 - 1) * 2.6,
+  z: -0.8 - Math.random() * 2.4, ph: Math.random() * Math.PI * 2,
+  sp: .25 + Math.random() * .6, spr: (Math.random() * 4) | 0,
+});
 
 /* ============================================================
  * 5. ПЕРЕСБОРКА СЦЕНЫ
@@ -1087,7 +929,6 @@ function rebuildHair() {
   });
   strandCount = strands.length;
 
-  /* Отладочный слой: кривая + ручки + якоря */
   const lp = [], lc = [], anchors = [], handles = [];
   for (const s of strands) {
     const spec = s.spec, chain = s.chain;
@@ -1139,7 +980,6 @@ function setParam(k, v) {
   dirty = true; touch();
 }
 
-const glHost = document.getElementById('gl');
 function resize() {
   const w = glHost.clientWidth, h = glHost.clientHeight;
   if (!w || !h) return;
@@ -1149,7 +989,13 @@ function resize() {
   visibleH = Math.max(NEED_H, NEED_W / (w / h));
   requestRender();
 }
-new ResizeObserver(resize).observe(glHost);
+/* Безопасное наблюдение за размером */
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(resize).observe(glHost);
+} else {
+  window.addEventListener('resize', resize);
+  setInterval(resize, 500);
+}
 
 /* ============================================================
  * 6. ВИД, ИСТОРИЯ
@@ -1572,8 +1418,9 @@ function solvePose(targets) {
   const L = fitLandmarks();
   const w = el.clientWidth, h = el.clientHeight, cx0 = w / 2, cy0 = h / 2, vh = visibleH;
   const LZMIN = Math.log(ZMIN), LZMAX = Math.log(ZMAX);
-  const q = new Quat(), out = [0, 0, 0];
+  const q = new Quat();
   const proj = new Float64Array(6);
+  const outP = [0, 0, 0]; /* вынесен наружу — не затеняет */
   const r = new Float64Array(6), r2 = new Float64Array(6);
   const rp = new Float64Array(6), rm = new Float64Array(6);
 
@@ -1587,10 +1434,10 @@ function solvePose(targets) {
     const zoom = clampZoom(Math.exp(p[5]));
     const K = h * zoom * DIST / vh;
     for (let i = 0; i < 3; i++) {
-      rotV(q, L[i][0], L[i][1], L[i][2], out);
-      const d = Math.max(.25, DIST - out[2]);
-      proj[2 * i]     = cx0 + (out[0] + p[3]) * K / d;
-      proj[2 * i + 1] = cy0 - (out[1] + p[4]) * K / d;
+      rotV(q, L[i][0], L[i][1], L[i][2], outP);
+      const d = Math.max(.25, DIST - outP[2]);
+      proj[2 * i]     = cx0 + (outP[0] + p[3]) * K / d;
+      proj[2 * i + 1] = cy0 - (outP[1] + p[4]) * K / d;
     }
   }
   function resid(p, perm, o) {
@@ -1691,8 +1538,8 @@ function solvePose(targets) {
     const rms = Math.sqrt(c / 3) * h;
     if (rms > Math.max(2.5, h * .004)) continue;
     rotvecToQ(p, q);
-    rotV(q, 0, 0, 1, out);
-    if (out[2] < -.05) continue;
+    rotV(q, 0, 0, 1, outP);
+    if (outP[2] < -.05) continue;
     const zoom = clampZoom(Math.exp(p[5]));
     const cand = { view: { q: [q.x, q.y, q.z, q.w], pos: [p[3], p[4]], zoom }, cost: c, quat: q.clone() };
     let dup = false;
@@ -1759,7 +1606,7 @@ function exportPNG() {
   toast('PNG сохранён · фон прозрачный');
 }
 function exportJSON() {
-  const data = JSON.stringify({ app: 'hanae-hair', version: 9, params: state, view: getView() }, null, 2);
+  const data = JSON.stringify({ app: 'hanae-hair', version: 10, params: state, view: getView() }, null, 2);
   const blob = new Blob([data], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -1770,15 +1617,15 @@ function exportJSON() {
 async function importJSON(file) {
   try {
     const obj = JSON.parse(await file.text());
-    const p = obj?.params;
+    const p = obj && obj.params;
     if (!p || typeof p !== 'object') throw new Error('bad');
     pushHistory();
     for (const k of Object.keys(DEFAULTS)) {
       if (!(k in p)) continue;
       const v = p[k], d = DEFAULTS[k];
       if (typeof d === 'number' && Number.isFinite(v)) {
-        const [a, b] = RANGES[k] ?? [-1e9, 1e9];
-        state[k] = clamp(v, a, b);
+        const rg = RANGES[k];
+        state[k] = rg ? clamp(v, rg[0], rg[1]) : v;
       } else if (typeof d === 'boolean' && typeof v === 'boolean') {
         state[k] = v;
       } else if (typeof d === 'string' && typeof v === 'string') {
@@ -1809,25 +1656,23 @@ document.getElementById('json-btn').addEventListener('click', exportJSON);
 const importFile = document.getElementById('import-file');
 document.getElementById('import-btn').addEventListener('click', () => importFile.click());
 importFile.addEventListener('change', () => {
-  if (importFile.files?.[0]) importJSON(importFile.files[0]);
+  if (importFile.files && importFile.files[0]) importJSON(importFile.files[0]);
   importFile.value = '';
 });
 
 /* ============================================================
- * 12. ГЛАВНЫЙ ЦИКЛ
+ * 12. ГЛАВНЫЙ РЕНДЕР И ЦИКЛ
  * ============================================================ */
 const statsEl = document.getElementById('stats');
 const qSpin = new Quat();
 let lastT = performance.now(), statT = lastT, renderedFrames = 0, lastRender = 0;
 
-/* Исправление раскладки граней: единая функция по корзинам */
 function layoutFaces() {
   bucketFacesToBuckets(headWorld, headScreen, headGeo.quads, 'head', true, false, 0);
   for (const s of strands) bucketFacesToBuckets(s.world, s.screen, s.quads, 'hair', false, true, .012);
 }
-/* Подменяем ошибочный двойной проход в renderFrame */
-const _origRender = renderFrame;
-renderFrame = function (now) {
+
+function renderFrame(now) {
   const w = viewW, h = viewH, cx = w / 2, cy = h / 2;
   const K = h * camZoom * DIST / visibleH;
   ctx.setTransform(pixR, 0, 0, pixR, 0, 0);
@@ -1942,8 +1787,7 @@ renderFrame = function (now) {
       ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
     });
   }
-};
-void _origRender;
+}
 
 function renderNow() {
   if (headDirty) { headDirty = false; rebuildHead(); }
@@ -1998,9 +1842,15 @@ requestAnimationFrame(tick);
 setTimeout(() => toast('Шторка · 2 сегмента · 7 точек Безье — точки видны в сцене', 'info'), 700);
 window.__HANAE_OK = true;
 
-} catch (err) {
-  console.error(err);
-  document.getElementById('boot-error').hidden = false;
+  } catch (err) {
+    showBootError(err);
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
 }
 </script>
 </body>
