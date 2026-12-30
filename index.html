@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.6 (V-образная)</title>
+<title>Голова + чёлка v7.6 (Исправленный изгиб)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -127,7 +127,7 @@
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
 
-    <p class="hint">«Форма среза»: 0=капля, 0.5=прямая, 1.0=V-образная.<br>«Изгиб»: &lt;0 = центр ближе к лицу.<br>Сфера прозрачна (25%).</p>
+    <p class="hint">«Изгиб»: &lt;0 = центр ближе к лицу (вогнутая), &gt;0 = выпуклая.<br>Сфера прозрана (25%), подложка видна сквозь неё.</p>
   </aside>
 </div>
 <script type="module">
@@ -306,14 +306,11 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.6: V-образная форма
+ * 3. ЧЁЛКА — v7.6 (ИСПРАВЛЕННЫЙ ИЗГИБ)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
-
-  const arc = p.hair_bangs_arc;
-  const vol = p.hair_volume;
-  const spread = p.hair_bangs_spread;
+  const arc = p.hair_bangs_arc, vol = p.hair_volume, spread = p.hair_bangs_spread;
   const lift = Math.max(0.01, p.hair_lift);
   const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
   const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
@@ -321,157 +318,87 @@ function buildBangs(p, ball) {
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
+  const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
+  const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
+  const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
+  const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
+  const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
 
-  const c0 = { y: 0, z: 1 };
-  const c1 = { y: 0, z: 1 + lift };
-  const r2 = Math.sqrt(Math.max(0, 1 - z2 * z2));
-  const c2 = { y: -(r2 + 0.40 + vol * 2.5), z: z2 };
-  const r3 = Math.sqrt(Math.max(0, 1 - z3 * z3));
-  const c3 = { y: -(r3 + 0.12 + vol * 1.0), z: z3 };
-
-  // === V-ОБРАЗНАЯ ФОРМА ===
-  // tipShape: 0=капля, 0.5=прямая, 1.0=V-образная
   const widthProfile = (t) => {
     const s = Math.sin(Math.PI * t);
     const base = Math.pow(Math.max(0, s), 0.85);
-
-    if (tipShape <= 0.5) {
-      // 0..0.5: капля → прямая
-      const straight = t * tipWidth;
-      const blend = tipShape * 2;
-      return (1 - blend) * base + blend * straight;
-    } else {
-      // 0.5..1.0: прямая → V-образная (сужение к кончику)
-      const vProfile = (1 - t) * tipWidth;
-      const blend = (tipShape - 0.5) * 2;
-      const straight = t * tipWidth;
-      return (1 - blend) * straight + blend * vProfile;
-    }
+    return (1 - tipShape) * base + tipShape * t * tipWidth;
   };
 
-  // Вертикальное смещение для V-формы: центр опускается вниз
-  const vDepthAmount = Math.max(0, (tipShape - 0.5) * 2) * 0.35;
-
-  const NS = 48, NT = 32;
-  const grid = [];
-
+  const NS = 48, NT = 32, grid = [];
   for (let i = 0; i <= NS; i++) {
-    const s = (i / NS) * 2 - 1;
+    const s = (i/NS)*2 - 1;
     const row = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j / NT;
-
-      const u = 1 - t;
-      const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
+      const t = j/NT, u = 1-t;
+      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
       let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
       let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-
       if (t > 0.01) {
-        const minR = 1.015;
-        const rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) {
-          const needY = Math.sqrt(Math.max(0, minR*minR - zc*zc));
-          yc = -Math.max(-yc, needY);
-        }
+        const minR = 1.015, rsq = yc*yc + zc*zc;
+        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
       }
-
       const prof = widthProfile(t);
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
+      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
-      const xu = -yc * Math.sin(theta);
-      let yu =  yc * Math.cos(theta);
-      let zu =  zc;
-
-      // V-ГЛУБИНА: центр опускается вниз
+      // === ДУГОВОЙ ИЗГИБ ЛИНИИ СРЕЗА (v7.6 ИСПРАВЛЕНО) ===
+      // Минус: tipCurve < 0 → уменьшает Z → центр ближе к лицу (вогнутая)
+      // Плюс:  tipCurve > 0 → увеличивает Z → центр дальше от лица (выпуклая)
       const edgeFade = 1 - s * s;
       const tipOnly = t * t * (3 - 2 * t);
-      yu -= vDepthAmount * edgeFade * tipOnly;
+      const zu = zc - tipCurve * edgeFade * tipOnly;
 
-      // ДУГОВОЙ ИЗГИБ ЛИНИИ СРЕЗА (из v7.5)
-      zu += tipCurve * edgeFade * tipOnly;
-
-      const x = width * xu;
-      const y = ball.sy(yu) * yu;
-      const z = ball.sz(zu) * zu;
-      row.push([x, y, z]);
+      row.push([width * xu, ball.sy(yu)*yu, ball.sz(zu)*zu]);
     }
     grid.push(row);
   }
 
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    pos.push(pp[0], pp[2], -pp[1]);
-  }
-  const stride = NT + 1;
+  const pos = [], idx = [], stride = NT + 1;
+  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) { const pp = grid[i][j]; pos.push(pp[0], pp[2], -pp[1]); }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a = i * stride + j;
-    const b = (i + 1) * stride + j;
-    const c = (i + 1) * stride + j + 1;
-    const d = i * stride + j + 1;
-    idx.push(a, b, d);
-    idx.push(b, c, d);
+    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
+    idx.push(a,b,d, b,c,d);
   }
   const surface = new THREE.BufferGeometry();
   surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  surface.setIndex(idx);
-  surface.computeVertexNormals();
+  surface.setIndex(idx); surface.computeVertexNormals();
 
   const nAttr = surface.getAttribute('normal');
   const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  const tangentBot = tipShape > 0.5
-    ? new THREE.Vector3(0, -0.7, 0.7).normalize()
-    : new THREE.Vector3(0, -1, 0).normalize();
-
+  const tangentBot = tipShape > 0.5 ? new THREE.Vector3(0, -0.7, 0.7).normalize() : new THREE.Vector3(0, -1, 0).normalize();
   for (let i = 0; i <= NS; i++) {
     for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
-      const k = i * stride + j;
-      const nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-      if (nx*nx + ny*ny + nz*nz < 1e-8) {
-        nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
-      }
+      const k = i*stride+j, nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
+      if (nx*nx+ny*ny+nz*nz < 1e-8) nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
     }
   }
   nAttr.needsUpdate = true;
 
   const loop = [];
-  const pushPt = (pp) => {
-    if (!loop.length) { loop.push(pp); return; }
-    const last = loop[loop.length - 1];
-    if (Math.hypot(pp[0]-last[0], pp[1]-last[1], pp[2]-last[2]) > 1e-5) loop.push(pp);
-  };
+  const pushPt = (pp) => { if (!loop.length || Math.hypot(pp[0]-loop[loop.length-1][0], pp[1]-loop[loop.length-1][1], pp[2]-loop[loop.length-1][2]) > 1e-5) loop.push(pp); };
   for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
-  for (let j = NT - 1; j >= 1; j--) pushPt(grid[NS][j]);
-  for (let i = NS - 1; i >= 1; i--) pushPt(grid[i][0]);
-
-  if (loop.length > 1) {
-    const first = loop[0], last = loop[loop.length - 1];
-    if (Math.hypot(first[0]-last[0], first[1]-last[1], first[2]-last[2]) < 1e-5) loop.pop();
-  }
+  for (let j = NT-1; j >= 1; j--) pushPt(grid[NS][j]);
+  for (let i = NS-1; i >= 1; i--) pushPt(grid[i][0]);
+  if (loop.length > 1 && Math.hypot(loop[0][0]-loop[loop.length-1][0], loop[0][1]-loop[loop.length-1][1], loop[0][2]-loop[loop.length-1][2]) < 1e-5) loop.pop();
 
   const outlineBuilder = new GeoBuilder();
   addTube(outlineBuilder, loop.map(v3), true, 0.016);
-  const outline = outlineBuilder.geometry();
-
-  return { surface, outline };
+  return { surface, outline: outlineBuilder.geometry() };
 }
 
-/* ============================================================
- * 4. СБОРКА
- * ============================================================ */
 function buildAll(p, line) {
   const ball = makeBall(p);
   const red = new GeoBuilder(), blue = new GeoBuilder();
   buildGuides(p, ball, (id, col, pts, closed) => addTube(col==='red'?red:blue, pts.map(v3), closed, line));
   const bangs = buildBangs(p, ball);
-  return {
-    sphere: sphereGeometry(p),
-    red: red.geometry(),
-    blue: blue.geometry(),
-    bangs: bangs.surface,
-    bangsOutline: bangs.outline,
-  };
+  return { sphere: sphereGeometry(p), red: red.geometry(), blue: blue.geometry(), bangs: bangs.surface, bangsOutline: bangs.outline };
 }
 
 /* ============================================================
@@ -569,9 +496,7 @@ new ResizeObserver(resize).observe(glHost);
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
-  hair_tip_shape: 0.85,
-  hair_tip_width: 1.0,
-  hair_tip_curve: -0.15,
+  hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: -0.2,
 };
 
 function rebuild() {
@@ -855,7 +780,7 @@ function solvePose(targets) {
 }
 
 /* ============================================================
- * 11. ПОДЛОЖКА (IndexedDB + UI)
+ * 11. ПОДЛОЖКА
  * ============================================================ */
 const SLOTS = ['front', 'side', 'oblique'];
 const UL_PARAMS = [
