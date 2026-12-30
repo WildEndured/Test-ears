@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.4 (Правильная арка)</title>
+<title>Голова + чёлка v7.5 (Дуговой срез)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --ink-2:#7a6880; }
   * { box-sizing: border-box; }
@@ -82,9 +82,9 @@
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_tip_shape">Форма среза</label><output id="hair_tip_shape-val"></output><input type="range" id="hair_tip_shape" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
-    <div class="slider"><label for="hair_tip_curve">Изгиб среза (арка)</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
+    <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
 
-    <p class="hint">«Изгиб среза»: поднимает/опускает ЦЕНТР чёлки.<br>&lt;0 = центр выше (улыбка), &gt;0 = центр ниже (грустная).<br>Кончики остаются на месте.</p>
+    <p class="hint">«Изгиб линии среза»: изгибает саму линию между кончиками.<br>&lt;0 = центр ближе к лицу (вогнутая), &gt;0 = центр дальше (выпуклая).<br>Кончики не меняют высоту и глубину.</p>
   </aside>
 </div>
 <script type="module">
@@ -282,7 +282,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.4: Арка через вертикальное смещение центра
+ * 3. ЧЁЛКА — v7.5: Дуговой изгиб линии среза
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -340,22 +340,21 @@ function buildBangs(p, ball) {
 
       const xu = -yc * Math.sin(theta);
       const yu =  yc * Math.cos(theta);
-      const zu =  zc;
+      let zu =  zc;
 
-      // === ПРАВИЛЬНАЯ АРКА ===
-      // Смещаем Y (вертикаль) в зависимости от положения по ширине (s)
-      // Парабола: максимум в центре (s=0), ноль на краях (s=±1)
-      // curveFactor = t² — эффект нарастает к кончику
-      // tipCurve < 0 → центр ВВЕРХ (улыбка)
-      // tipCurve > 0 → центр ВНИЗ (грустная)
-      const curveFactor = t * t;
-      const archOffset = tipCurve * curveFactor * (1 - s * s);
-      
-      // Применяем смещение к локальной Y перед вращением
-      const yuArched = yu + archOffset;
+      // === ДУГОВОЙ ИЗГИБ ЛИНИИ СРЕЗА ===
+      // Парабола по ширине: максимум в центре (s=0), ноль на краях (s=±1)
+      // Применяется ТОЛЬКО к самому кончику (интерполяция от 0 до 1 по t)
+      // Не влияет на Y — только Z (вперёд/назад относительно лица)
+      // tipCurve < 0 → центр ближе к лицу (вогнутая дуга, огибает лицо)
+      // tipCurve > 0 → центр дальше от лица (выпуклая дуга)
+      // Кончики (s=±1) всегда имеют смещение = 0
+      const edgeFade = 1 - s * s;           // 1 в центре, 0 на краях
+      const tipOnly = t * t * (3 - 2 * t); // smoothstep: 0 у корня, 1 у кончика
+      zu += tipCurve * edgeFade * tipOnly;
 
       const x = width * xu;
-      const y = ball.sy(yuArched) * yuArched;
+      const y = ball.sy(yu) * yu;
       const z = ball.sz(zu) * zu;
       row.push([x, y, z]);
     }
@@ -569,7 +568,7 @@ const state = {
   hair_lift: 0.15,
   hair_tip_shape: 0.9,
   hair_tip_width: 1.2,
-  hair_tip_curve: -0.15,
+  hair_tip_curve: -0.2, // По умолчанию вогнутая дуга (огибает лицо)
 };
 
 function rebuild() {
