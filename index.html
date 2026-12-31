@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.0 (Скелет 15 точек)</title>
+<title>Голова + чёлка v9.1 (Исправлено)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -331,161 +331,6 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.0 (СКЕЛЕТ 15 ТОЧЕК)
- *    4 скелетных + 8 контурных + 3 среза.
- *    Диагональ двигает только правый угол среза (P3 правой колонки).
- *    Изгиб и V — только центр среза.
- * ============================================================ */
-function buildBangs(p, ball) {
-  const { width } = ball;
-  const arc = p.hair_bangs_arc, vol = p.hair_volume, spread = p.hair_bangs_spread;
-  const lift = Math.max(0.01, p.hair_lift);
-  const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
-  const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
-  const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
-  const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
-  const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
-
-  const z3 = Math.max(-0.6, 1 - p.hair_length);
-  const z2 = 1 - (1 - z3) * 0.45;
-  const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
-  const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
-
-  // === СКЕЛЕТ: 4 управляющие точки (в сырых координатах y,z) ===
-  const SKELETON = [
-    { y: 0,                       z: 1 },                    // P0 — корень
-    { y: 0,                       z: 1 + lift },             // P1 — подъём
-    { y: -(r2 + 0.40 + vol*2.5),  z: z2 },                  // P2 — середина
-    { y: -(r3 + 0.12 + vol*1.0),  z: z3 },                  // P3 — кончик
-  ];
-
-  // === КОЛЛИЗИЯ ===
-  const COLLIDE_MARGIN = 1.012;
-  const COLLIDE_MIN_NR = 0.55;
-  const softCollide = (x, y, z) => {
-    const A = width, B = ball.sy(y), C = ball.sz(z);
-    let nr = Math.hypot(x / A, y / B, z / C);
-    if (nr < COLLIDE_MIN_NR) {
-      const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
-      x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
-    }
-    if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
-    const t = nr / COLLIDE_MARGIN;
-    const smooth = t * t * (3 - 2 * t);
-    const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
-    const k = target / Math.max(nr, 1e-6);
-    return [x * k, y * k, z * k, true];
-  };
-
-  // === Ширина пряди вдоль длины ===
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    const base = Math.pow(Math.max(0, s), 0.85);
-    return (1 - tipShape) * base + tipShape * t * tipWidth;
-  };
-
-  // === Кубическая Безье по 4 точкам ===
-  const bezier = (t, pts) => {
-    const u = 1 - t;
-    const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
-    return {
-      y: w0*pts[0].y + w1*pts[1].y + w2*pts[2].y + w3*pts[3].y,
-      z: w0*pts[0].z + w1*pts[1].z + w2*pts[2].z + w3*pts[3].z,
-    };
-  };
-  const bezierTan = (t, pts) => {
-    const u = 1 - t;
-    const w0 = 3*u*u, w1 = 6*u*t, w2 = 3*t*t;
-    return {
-      y: w0*(pts[1].y - pts[0].y) + w1*(pts[2].y - pts[1].y) + w2*(pts[3].y - pts[2].y),
-      z: w0*(pts[1].z - pts[0].z) + w1*(pts[2].z - pts[1].z) + w2*(pts[3].z - pts[2].z),
-    };
-  };
-
-  const NS = 48, NT = 32, stride = NT + 1;
-  const grid = [], touched = [];
-
-  // Полярные координаты P3 — для скольжения по оболочке
-  const R3 = Math.hypot(SKELETON[3].y, SKELETON[3].z);
-  const phi3 = Math.atan2(-SKELETON[3].y, SKELETON[3].z);
-
-  for (let i = 0; i <= NS; i++) {
-    const s = (i/NS)*2 - 1;
-
-    // === ДИАГОНАЛЬ: правый угол среза скользит, левый фиксирован ===
-    const uDiag = (s + 1) * 0.5;              // 0 слева, 1 справа
-    const dPhi = diag * 0.55 * uDiag;
-
-    const P3s = {
-      y: -R3 * Math.sin(phi3 + dPhi),
-      z:  R3 * Math.cos(phi3 + dPhi),
-    };
-    const skel = [SKELETON[0], SKELETON[1], SKELETON[2], P3s];
-
-    const row = [], trow = [];
-    for (let j = 0; j <= NT; j++) {
-      const t = j/NT;
-
-      const B = bezier(t, skel);
-      const T = bezierTan(t, skel);
-      const tlen = Math.hypot(T.y, T.z) || 1;
-      const Ny = -T.z / tlen, Nz = T.y / tlen;
-
-      const prof = widthProfile(t);
-      const w = width * prof;
-      const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-
-      // Смещение по нормали (контурные точки): s=±1 — крайние, s=0 — ось
-      const off = w * 0.5 * s * Math.sin(theta);
-      const xu = B.y + Ny * off;
-      const yu = B.z + Nz * off;
-      let zu = B.z;
-
-      // === ИЗГИБ И V — только у среза ===
-      const tipOnly = t * t * (3 - 2 * t);
-      const smoothEdge = 1 - s * s;
-      const vEdge = 1 - Math.abs(s);
-      zu += -tipCurve  * smoothEdge * tipOnly
-          + -tipVDepth * vEdge      * tipOnly;
-
-      const [cx, cy, cz, was] = softCollide(xu, yu, zu);
-      row.push([cx, cy, cz]);
-      trow.push(was ? 1 : 0);
-    }
-    grid.push(row); touched.push(trow);
-  }
-
-  // === Сглаживание ===
-  const SMOOTH_ITERS = 2, SMOOTH_LAMBDA = 0.25;
-  for (let it = 0; it < SMOOTH_ITERS; it++) {
-    const next = grid.map(r => r.map(v => v.slice()));
-    for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
-      const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
-      for (let k = 0; k < 3; k++) {
-        const avg = (l[k]+r[k]+u[k]+d[k]) * 0.25;
-        next[i][j][k] = c[k] + SMOOTH_LAMBDA * (avg - c[k]);
-      }
-      const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
-      next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
-    }
-    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-      grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
-    }
-  }
-
-  // === Сборка ===
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    pos.push(wx, wz, -wy);
-  }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
-    idx.push(a,b,d, b,c,d);
-  }
-  const surface = new THREE.BufferGeometry();
-/* ============================================================
  * 3. ЧЁЛКА — v9.1 (СКЕЛЕТ 4+8+3, ИСПРАВЛЕНА ШИРИНА/ГЛУБИНА)
  * ============================================================ */
 function buildBangs(p, ball) {
@@ -650,6 +495,35 @@ function buildBangs(p, ball) {
   const outlineBuilder = new GeoBuilder();
   addTube(outlineBuilder, loop.map(v3), true, 0.016);
   return { surface, outline: outlineBuilder.geometry() };
+}
+
+/* ============================================================
+ * 4. СБОРЩИК ВСЕГО
+ * ============================================================ */
+function buildAll(state, margin) {
+  const ball = makeBall(state);
+  
+  // 1. Сфера
+  const sphereGeo = sphereGeometry({ cut: state.cut, r0: state.r0, top: state.top, back: state.back });
+  
+  // 2. Каркас (Guides)
+  const guides = { red: new GeoBuilder(), blue: new GeoBuilder() };
+  const addGuide = (id, color, pts, closed) => {
+    const builder = color === 'red' ? guides.red : guides.blue;
+    addTube(builder, pts.map(v3), closed, 0.012);
+  };
+  buildGuides(state, ball, addGuide);
+
+  // 3. Чёлка
+  const bangs = buildBangs(state, ball);
+
+  return {
+    sphere: sphereGeo,
+    red: guides.red.geometry(),
+    blue: guides.blue.geometry(),
+    bangs: bangs.surface,
+    bangsOutline: bangs.outline
+  };
 }
 
 /* ============================================================
@@ -917,7 +791,13 @@ function fitLandmarks() {
   const eye = (t) => v3(ball.stretch(half*Math.cos(t), rho*Math.sin(t), zu));
   return [eye(-Math.PI/2 - A), eye(-Math.PI/2 + A), v3(ball.stretch(0,0,-1))];
 }
-function updateMarkers() { const L = fitLandmarks(); markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; }); }
+function updateMarkers() { 
+  const L = fitLandmarks(); 
+  markers.forEach((m, i) => { 
+    if(L[i]) m.position.copy(L[i]); 
+    m.visible = fitMode; 
+  }); 
+}
 function clearFitDots() { fitDots.forEach(d => d.remove()); fitDots = []; }
 function setFitMode(on) {
   fitMode = on; fitBtn.classList.toggle('active', on); el.classList.toggle('fit-cursor', on);
