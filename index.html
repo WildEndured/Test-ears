@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v7.7 (Пресеты + оптимизация)</title>
+<title>Голова + чёлка v8.2 (Диагональ: один край)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -67,7 +67,7 @@
                 background: rgba(255,247,250,0.7); display: grid; place-items: center; font: 700 22px system-ui;
                 pointer-events: none; z-index: 10; }
 
-  /* Пресеты */
+  /* Пресеты чёлок */
   .preset-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
   .preset-item { display: flex; align-items: center; gap: 6px; }
   .preset-item .btn { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -122,8 +122,8 @@
     </div>
     <p class="hint" id="fit-status">ЛКМ — вращение · ПКМ/Shift+ЛКМ — сдвиг · колесо — зум · Ctrl+Z — отмена.</p>
 
-    <h3>Пресеты волос</h3>
-    <input type="text" class="preset-name" id="preset-name" placeholder="Название пресета" maxlength="40">
+    <h3>Пресеты чёлок</h3>
+    <input type="text" class="preset-name" id="preset-name" placeholder="Название пресета чёлки" maxlength="40">
     <div class="btnrow">
       <button class="btn" id="preset-save">Сохранить</button>
       <button class="btn" id="preset-update" disabled>Обновить</button>
@@ -144,8 +144,15 @@
     <div class="slider"><label for="hair_tip_shape">Форма среза</label><output id="hair_tip_shape-val"></output><input type="range" id="hair_tip_shape" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
+    <div class="slider"><label for="hair_tip_v_depth">Глубина V (центр)</label><output id="hair_tip_v_depth-val"></output><input type="range" id="hair_tip_v_depth" min="-0.5" max="0.5" step="0.01"></div>
+    <div class="slider"><label for="hair_diag">Диагональ чёлки (правый край)</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
 
-    <p class="hint">«Изгиб»: &lt;0 = центр ближе к лицу (вогнутая), &gt;0 = выпуклая.<br>Сфера прозрана (25%), подложка видна сквозь неё.</p>
+    <p class="hint">
+      «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
+      «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
+      «Диагональ»: сдвигается только правый край среза, левый остаётся на месте. &gt;0 — правый короче.<br>
+      Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
+    </p>
   </aside>
 </div>
 <script type="module">
@@ -324,7 +331,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v7.6 (ИСПРАВЛЕННЫЙ ИЗГИБ)
+ * 3. ЧЁЛКА — v8.2 (ДИАГОНАЛЬ: ТОЛЬКО ОДИН КРАЙ)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -333,6 +340,8 @@ function buildBangs(p, ball) {
   const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
   const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
   const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
+  const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
+  const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -348,10 +357,29 @@ function buildBangs(p, ball) {
     return (1 - tipShape) * base + tipShape * t * tipWidth;
   };
 
-  const NS = 48, NT = 32, grid = [];
+  // === МЯГКАЯ КОЛЛИЗИЯ ===
+  const COLLIDE_MARGIN = 1.012;
+  const COLLIDE_MIN_NR = 0.55;
+  const softCollide = (x, y, z) => {
+    const A = width, B = ball.sy(y), C = ball.sz(z);
+    let nr = Math.hypot(x / A, y / B, z / C);
+    if (nr < COLLIDE_MIN_NR) {
+      const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
+      x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
+    }
+    if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
+    const t = nr / COLLIDE_MARGIN;
+    const smooth = t * t * (3 - 2 * t);
+    const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
+    const k = target / Math.max(nr, 1e-6);
+    return [x * k, y * k, z * k, true];
+  };
+
+  const NS = 48, NT = 32, stride = NT + 1;
+  const grid = [], touched = [];
   for (let i = 0; i <= NS; i++) {
     const s = (i/NS)*2 - 1;
-    const row = [];
+    const row = [], trow = [];
     for (let j = 0; j <= NT; j++) {
       const t = j/NT, u = 1-t;
       const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
@@ -365,17 +393,55 @@ function buildBangs(p, ball) {
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
       const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
-      const edgeFade = 1 - s * s;
+      const smoothEdge = 1 - s * s;
+      const vEdge = 1 - Math.abs(s);
       const tipOnly = t * t * (3 - 2 * t);
-      const zu = zc - tipCurve * edgeFade * tipOnly;
 
-      row.push([width * xu, ball.sy(yu)*yu, ball.sz(zu)*zu]);
+      // === ДИАГОНАЛЬ: двигается ТОЛЬКО правый край ===
+      // uDiag ∈ [0,1]: 0 на левом краю (s=-1), 1 на правом (s=+1)
+      // левый край зафиксирован; правый сдвигается на diag*0.5
+      const uDiag = (s + 1) * 0.5;
+
+      let zu = zc
+        - tipCurve  * smoothEdge * tipOnly
+        - tipVDepth * vEdge      * tipOnly
+        + diag      * uDiag * 0.5 * tipOnly;
+
+      const [cx, cy, cz, was] = softCollide(xu, yu, zu);
+      row.push([cx, cy, cz]);
+      trow.push(was ? 1 : 0);
     }
-    grid.push(row);
+    grid.push(row); touched.push(trow);
   }
 
-  const pos = [], idx = [], stride = NT + 1;
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) { const pp = grid[i][j]; pos.push(pp[0], pp[2], -pp[1]); }
+  // === ЛАПЛАСОВО СГЛАЖИВАНИЕ ===
+  const SMOOTH_ITERS = 2, SMOOTH_LAMBDA = 0.25;
+  for (let it = 0; it < SMOOTH_ITERS; it++) {
+    const next = grid.map(r => r.map(v => v.slice()));
+    for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
+      if (!touched[i][j]) continue;
+      const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
+      const ax = (l[0]+r[0]+u[0]+d[0]) * 0.25;
+      const ay = (l[1]+r[1]+u[1]+d[1]) * 0.25;
+      const az = (l[2]+r[2]+u[2]+d[2]) * 0.25;
+      next[i][j][0] = c[0] + SMOOTH_LAMBDA * (ax - c[0]);
+      next[i][j][1] = c[1] + SMOOTH_LAMBDA * (ay - c[1]);
+      next[i][j][2] = c[2] + SMOOTH_LAMBDA * (az - c[2]);
+      const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
+      next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
+    }
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
+      grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
+    }
+  }
+
+  // === Сборка BufferGeometry ===
+  const pos = [], idx = [];
+  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
+    const pp = grid[i][j];
+    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
+    pos.push(wx, wz, -wy);
+  }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
     const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
     idx.push(a,b,d, b,c,d);
@@ -395,8 +461,13 @@ function buildBangs(p, ball) {
   }
   nAttr.needsUpdate = true;
 
+  // === Контур для обводки ===
   const loop = [];
-  const pushPt = (pp) => { if (!loop.length || Math.hypot(pp[0]-loop[loop.length-1][0], pp[1]-loop[loop.length-1][1], pp[2]-loop[loop.length-1][2]) > 1e-5) loop.push(pp); };
+  const pushPt = (pp) => {
+    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
+    const out = [wx, wy, wz];
+    if (!loop.length || Math.hypot(out[0]-loop[loop.length-1][0], out[1]-loop[loop.length-1][1], out[2]-loop[loop.length-1][2]) > 1e-5) loop.push(out);
+  };
   for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
   for (let j = NT-1; j >= 1; j--) pushPt(grid[NS][j]);
@@ -509,7 +580,7 @@ new ResizeObserver(resize).observe(glHost);
  * ============================================================ */
 const HAIR_KEYS = [
   'hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
-  'hair_tip_shape','hair_tip_width','hair_tip_curve'
+  'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag'
 ];
 const HEAD_KEYS = ['forehead','eye'];
 
@@ -517,6 +588,7 @@ const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
   hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: -0.2,
+  hair_tip_v_depth: 0, hair_diag: 0,
 };
 
 /* --- Дебаунс пересборки геометрии --- */
@@ -913,7 +985,7 @@ window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault()
 window.addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); dragDepth = 0; dropCover.hidden = true; loadFile(e.dataTransfer.files[0]); } });
 
 /* ============================================================
- * 12. ПРЕСЕТЫ ВОЛОС (только параметры волос)
+ * 12. ПРЕСЕТЫ ЧЁЛОК (только параметры чёлки)
  * ============================================================ */
 const presetListEl = document.getElementById('preset-list');
 const presetNameEl = document.getElementById('preset-name');
@@ -921,12 +993,18 @@ const presetSaveBtn = document.getElementById('preset-save');
 const presetUpdateBtn = document.getElementById('preset-update');
 const presetDeleteBtn = document.getElementById('preset-delete');
 
-let presets = [];        // [{ id, name, params }]
+let presets = [];
 let selectedPresetId = null;
 
 const makePresetId = () => 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 
-/* Хранилище пресетов: IndexedDB с fallback на localStorage */
+const BUILTIN_PRESETS = [
+  { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0 } },
+  { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0 } },
+  { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0 } },
+  { name: 'Диагональная чёлка', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: 0.5 } },
+];
+
 async function loadPresetsDB() {
   try {
     const rows = await runDB(PRESET_STORE, 'readonly', s => s.getAll());
@@ -948,7 +1026,7 @@ function renderPresets() {
   if (!presets.length) {
     const empty = document.createElement('div');
     empty.className = 'preset-empty';
-    empty.textContent = 'Пресетов пока нет. Настройте чёлку и нажмите «Сохранить».';
+    empty.textContent = 'Пресетов чёлок пока нет. Настройте чёлку и нажмите «Сохранить».';
     presetListEl.appendChild(empty);
   } else {
     for (const p of presets) {
@@ -982,7 +1060,6 @@ function applyPreset(p) {
   for (const k of HAIR_KEYS) {
     if (Number.isFinite(p.params[k])) state[k] = p.params[k];
   }
-  // синхронизация UI
   HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
   rebuild();
   pushHistory();
@@ -992,12 +1069,23 @@ async function persistPresets() {
   await savePresetsDB(presets);
 }
 
+async function ensureBuiltinPresets() {
+  if (presets.length) return;
+  const base = getHairParams();
+  presets = BUILTIN_PRESETS.map((bp, i) => ({
+    id: 'builtin_' + i,
+    name: bp.name,
+    params: { ...base, ...bp.params },
+  }));
+  await persistPresets();
+}
+
 presetSaveBtn.addEventListener('click', async () => {
-  const raw = presetNameEl.value.trim() || `Пресет ${presets.length + 1}`;
+  const raw = presetNameEl.value.trim() || `Пресет чёлки ${presets.length + 1}`;
   const name = raw.slice(0, 40);
   const existing = presets.find(p => p.name === name);
   if (existing) {
-    if (!confirm(`Пресет «${name}» уже существует. Перезаписать?`)) return;
+    if (!confirm(`Пресет чёлки «${name}» уже существует. Перезаписать?`)) return;
     existing.params = getHairParams();
     selectedPresetId = existing.id;
   } else {
@@ -1022,7 +1110,7 @@ presetDeleteBtn.addEventListener('click', async () => {
   const idx = presets.findIndex(x => x.id === selectedPresetId);
   if (idx < 0) return;
   const p = presets[idx];
-  if (!confirm(`Удалить пресет «${p.name}»?`)) return;
+  if (!confirm(`Удалить пресет чёлки «${p.name}»?`)) return;
   presets.splice(idx, 1);
   selectedPresetId = null;
   await persistPresets();
@@ -1039,8 +1127,9 @@ renderPresets();
 loadImages(SLOTS).then(saved => {
   for (const [slot, v] of Object.entries(saved)) loadFile(v.blob, { slot, name: v.name, persist: false });
 });
-loadPresetsDB().then(list => {
+loadPresetsDB().then(async list => {
   presets = list;
+  await ensureBuiltinPresets();
   renderPresets();
 });
 </script>
