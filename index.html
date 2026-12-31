@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v8.3 (Диагональ: оба края)</title>
+<title>Голова + чёлка v8.4 (Диагональ вдоль кривой)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -150,7 +150,7 @@
     <p class="hint">
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
-      «Диагональ»: &gt;0 — правый край короче, &lt;0 — левый край короче.<br>
+      «Диагональ»: &gt;0 — правый край спускается ниже вдоль головы, &lt;0 — левый.<br>
       Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
     </p>
   </aside>
@@ -331,7 +331,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v8.3 (ДИАГОНАЛЬ: СИММЕТРИЧНО — ОБА КРАЯ)
+ * 3. ЧЁЛКА — v8.4 (ДИАГОНАЛЬ ВДОЛЬ КРИВОЙ, РОВНЫЙ КОНТУР)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -355,141 +355,9 @@ function buildBangs(p, ball) {
     const s = Math.sin(Math.PI * t);
     const base = Math.pow(Math.max(0, s), 0.85);
     return (1 - tipShape) * base + tipShape * t * tipWidth;
+  };
 
   // === МЯГКАЯ КОЛЛИЗИЯ ===
-  const COLLIDE_MARGIN = 1.012;
-  const COLLIDE_MIN_NR = 0.55;
-  const softCollide = (x, y, z) => {
-    const A = width, B = ball.sy(y), C = ball.sz(z);
-    let nr = Math.hypot(x / A, y / B, z / C);
-    if (nr < COLLIDE_MIN_NR) {
-      const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
-      x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
-    }
-    if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
-    const t = nr / COLLIDE_MARGIN;
-    const smooth = t * t * (3 - 2 * t);
-    const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
-    const k = target / Math.max(nr, 1e-6);
-    return [x * k, y * k, z * k, true];
-  };
-
-  const NS = 48, NT = 32, stride = NT + 1;
-  const grid = [], touched = [];
-  for (let i = 0; i <= NS; i++) {
-    const s = (i/NS)*2 - 1;
-    const row = [], trow = [];
-    for (let j = 0; j <= NT; j++) {
-      const t = j/NT, u = 1-t;
-      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
-      let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
-      let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-      if (t > 0.01) {
-        const minR = 1.015, rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
-      }
-      const prof = widthProfile(t);
-      const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
-
-      const smoothEdge = 1 - s * s;
-      const vEdge = 1 - Math.abs(s);
-      const tipOnly = t * t * (3 - 2 * t);
-
-      // === ДИАГОНАЛЬ: знак определяет, какой край опускается ===
-      // diag > 0 — опускается (укорачивается) правый край
-      // diag < 0 — опускается (укорачивается) левый край
-      const diagSign = diag >= 0 ? 1 : -1;
-      const diagFactor = (diagSign * s + 1) * 0.5; // 0 на фиксированной стороне, 1 на подвижной
-
-      let zu = zc
-        - tipCurve  * smoothEdge * tipOnly
-        - tipVDepth * vEdge      * tipOnly
-        - Math.abs(diag) * diagFactor * 0.5 * tipOnly;
-
-      const [cx, cy, cz, was] = softCollide(xu, yu, zu);
-      row.push([cx, cy, cz]);
-      trow.push(was ? 1 : 0);
-    }
-    grid.push(row); touched.push(trow);
-  }
-
-  // === ЛАПЛАСОВО СГЛАЖИВАНИЕ ===
-  const SMOOTH_ITERS = 2, SMOOTH_LAMBDA = 0.25;
-  for (let it = 0; it < SMOOTH_ITERS; it++) {
-    const next = grid.map(r => r.map(v => v.slice()));
-    for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
-      if (!touched[i][j]) continue;
-      const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
-      const ax = (l[0]+r[0]+u[0]+d[0]) * 0.25;
-      const ay = (l[1]+r[1]+u[1]+d[1]) * 0.25;
-      const az = (l[2]+r[2]+u[2]+d[2]) * 0.25;
-      next[i][j][0] = c[0] + SMOOTH_LAMBDA * (ax - c[0]);
-      next[i][j][1] = c[1] + SMOOTH_LAMBDA * (ay - c[1]);
-      next[i][j][2] = c[2] + SMOOTH_LAMBDA * (az - c[2]);
-      const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
-      next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
-    }
-    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-      grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
-    }
-  }
-
-  // === Сборка BufferGeometry ===
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    pos.push(wx, wz, -wy);
-  }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
-    idx.push(a,b,d, b,c,d);
-  }
-  const surface = new THREE.BufferGeometry();
-  surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  surface.setIndex(idx); surface.computeVertexNormals();
-
-  const nAttr = surface.getAttribute('normal');
-  const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  const tangentBot = tipShape > 0.5 ? new THREE.Vector3(0, -0.7, 0.7).normalize() : new THREE.Vector3(0, -1, 0).normalize();
-  for (let i = 0; i <= NS; i++) {
-    for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
-      const k = i*stride+j, nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-      if (nx*nx+ny*ny+nz*nz < 1e-8) nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
-    }
-  }
-  nAttr.needsUpdate = true;
-
-  // === Контур для обводки ===
-  const loop = [];
-  const pushPt = (pp) => {
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    const out = [wx, wy, wz];function buildBangs(p, ball) {
-  const { width } = ball;
-  const arc = p.hair_bangs_arc, vol = p.hair_volume, spread = p.hair_bangs_spread;
-  const lift = Math.max(0.01, p.hair_lift);
-  const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
-  const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
-  const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
-  const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
-  const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
-
-  const z3 = Math.max(-0.6, 1 - p.hair_length);
-  const z2 = 1 - (1 - z3) * 0.45;
-  const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
-  const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
-  const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
-  const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
-  const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
-
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    const base = Math.pow(Math.max(0, s), 0.85);
-    return (1 - tipShape) * base + tipShape * t * tipWidth;
-  };
-
-  // === МЯГКАЯ КОЛЛИЗИЯ (без изменений) ===
   const COLLIDE_MARGIN = 1.012;
   const COLLIDE_MIN_NR = 0.55;
   const softCollide = (x, y, z) => {
@@ -511,7 +379,7 @@ function buildBangs(p, ball) {
   // T(s) = 1 на фиксированном краю, 1+DIAG_EXT*|diag| на подвижном.
   // Кривая уже облегает голову, поэтому удлинённый край спускается
   // по силуэту лица (как на референсе), а не наклоняется плоскостью.
-  const DIAG_EXT = 0.40;                       // макс. относительное удлинение (можно 0.3–0.5)
+  const DIAG_EXT = 0.40;                       // макс. относительное удлинение (0.3–0.5)
   const diagSign = diag >= 0 ? 1 : -1;         // >0 — правый край длиннее, <0 — левый
   const diagAmp = Math.abs(diag) * DIAG_EXT;
 
@@ -570,7 +438,7 @@ function buildBangs(p, ball) {
     }
   }
 
-  // === Сборка BufferGeometry (без изменений) ===
+  // === Сборка BufferGeometry ===
   const pos = [], idx = [];
   for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
     const pp = grid[i][j];
@@ -596,7 +464,7 @@ function buildBangs(p, ball) {
   }
   nAttr.needsUpdate = true;
 
-  // === Контур для обводки (без изменений) ===
+  // === Контур для обводки ===
   const loop = [];
   const pushPt = (pp) => {
     const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
@@ -612,7 +480,14 @@ function buildBangs(p, ball) {
   const outlineBuilder = new GeoBuilder();
   addTube(outlineBuilder, loop.map(v3), true, 0.016);
   return { surface, outline: outlineBuilder.geometry() };
- }
+}
+
+function buildAll(p, line, ball = makeBall(p)) {
+  const red = new GeoBuilder(), blue = new GeoBuilder();
+  buildGuides(p, ball, (id, col, pts, closed) => addTube(col==='red'?red:blue, pts.map(v3), closed, line));
+  const bangs = buildBangs(p, ball);
+  return { sphere: sphereGeometry(p), red: red.geometry(), blue: blue.geometry(), bangs: bangs.surface, bangsOutline: bangs.outline };
+}
 
 /* ============================================================
  * 5. СЦЕНА (сфера прозрачна на 25%)
@@ -636,7 +511,7 @@ const head = new THREE.Group(); head.position.set(0, 0.18, 0); scene.add(head);
 
 const sphereMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
   color: COLORS.gray, gradientMap: gradient,
-  transparent: true, opacity: 0.1, depthWrite: false,
+  transparent: true, opacity: 0.25, depthWrite: false,
 }));
 sphereMesh.renderOrder = 0;
 
@@ -1130,8 +1005,8 @@ const BUILTIN_PRESETS = [
   { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0 } },
   { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0 } },
   { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0 } },
-  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: 0.5 } },
-  { name: 'Диагональная чёлка (лев.)', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: -0.5 } },
+  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: 0.5 } },
+  { name: 'Диагональная чёлка (лев.)',  params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: -0.5 } },
 ];
 
 async function loadPresetsDB() {
@@ -1206,6 +1081,13 @@ async function ensureBuiltinPresets() {
     name: bp.name,
     params: { ...base, ...bp.params },
   }));
+  // Первый запуск: гарантируем прямую чёлку по умолчанию
+  const straight = presets[0];
+  for (const k of HAIR_KEYS) {
+    if (Number.isFinite(straight.params[k])) state[k] = straight.params[k];
+  }
+  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+  rebuild();
   await persistPresets();
 }
 
