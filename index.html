@@ -360,7 +360,7 @@ function buildBangs(p, ball) {
   const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
   const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
   const DIAG_PHI = 0.55; // макс. угол скольжения конца (рад)
-    const DIAG_EASE = 2.2
+  const DIAG_EASE = 2.2
   const diagSign = diag >= 0 ? 1 : -1;      // >0 — правый край длиннее, <0 — левый
   const dPhiMax = Math.abs(diag) * DIAG_PHI;
 
