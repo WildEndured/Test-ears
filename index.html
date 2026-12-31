@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.1 (Исправлено)</title>
+<title>Голова + чёлка v8.5 (Диагональ скольжением по голове)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -148,10 +148,10 @@
     <div class="slider"><label for="hair_diag">Диагональ чёлки</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
 
     <p class="hint">
-      «Изгиб»: плавная дуга, центр среза смещается (&lt;0 — к лицу).<br>
+      «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
-      «Диагональ»: правый угол среза скользит по голове, левый фиксирован.<br>
-      Скелет пряди: 4 скелетных + 8 контурных + 3 точки среза. Коллизия мягкая.
+      «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
+      Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
     </p>
   </aside>
 </div>
@@ -331,7 +331,11 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.1 (СКЕЛЕТ 4+8+3, ИСПРАВЛЕНА ШИРИНА/ГЛУБИНА)
+ * 3. ЧЁЛКА — v8.5 (ДИАГОНАЛЬ: СКОЛЬЖЕНИЕ КОНЦА ПО ОБОЛОЧКЕ)
+ *    Никакой экстраполяции Безье: для каждой колонки свои
+ *    контрольные точки c2(s), c3(s), повёрнутые на угол dPhi(s)
+ *    вокруг центра головы. Кривая всегда остаётся в t∈[0,1],
+ *    конец пряди скользит по той же оболочке, облегая голову.
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -345,23 +349,27 @@ function buildBangs(p, ball) {
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
+  const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
   const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
+  const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
   const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
+  const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
 
-  // === СКЕЛЕТ: 4 управляющие точки (y=глубина, z=высота) ===
-  const SKELETON = [
-    { y: 0,                       z: 1 },                    // P0 — корень
-    { y: 0,                       z: 1 + lift },             // P1 — подъём
-    { y: -(r2 + 0.40 + vol*2.5),  z: z2 },                  // P2 — середина
-    { y: -(r3 + 0.12 + vol*1.0),  z: z3 },                  // P3 — кончик
-  ];
-
-  const R2 = Math.hypot(SKELETON[2].y, SKELETON[2].z), phi2 = Math.atan2(-SKELETON[2].y, SKELETON[2].z);
-  const R3 = Math.hypot(SKELETON[3].y, SKELETON[3].z), phi3 = Math.atan2(-SKELETON[3].y, SKELETON[3].z);
-  const DIAG_PHI = 0.55;
-  const diagSign = diag >= 0 ? 1 : -1;
+  // Полярные координаты контрольных точек в плоскости (y,z):
+  // скольжение конца пряди = поворот на угол dPhi вокруг центра головы.
+  const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
+  const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
+  const DIAG_PHI = 0.55;                    // макс. угол скольжения конца (рад)
+  const diagSign = diag >= 0 ? 1 : -1;      // >0 — правый край длиннее, <0 — левый
   const dPhiMax = Math.abs(diag) * DIAG_PHI;
 
+  const widthProfile = (t) => {
+    const s = Math.sin(Math.PI * t);
+    const base = Math.pow(Math.max(0, s), 0.85);
+    return (1 - tipShape) * base + tipShape * t * tipWidth;
+  };
+
+  // === МЯГКАЯ КОЛЛИЗИЯ ===
   const COLLIDE_MARGIN = 1.012;
   const COLLIDE_MIN_NR = 0.55;
   const softCollide = (x, y, z) => {
@@ -379,53 +387,39 @@ function buildBangs(p, ball) {
     return [x * k, y * k, z * k, true];
   };
 
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    const base = Math.pow(Math.max(0, s), 0.85);
-    return (1 - tipShape) * base + tipShape * t * tipWidth;
-  };
-
-  const bezier = (t, pts) => {
-    const u = 1 - t;
-    const w0 = u*u*u, w1 = 3*u*u*t, w2 = 3*u*t*t, w3 = t*t*t;
-    return {
-      y: w0*pts[0].y + w1*pts[1].y + w2*pts[2].y + w3*pts[3].y,
-      z: w0*pts[0].z + w1*pts[1].z + w2*pts[2].z + w3*pts[3].z,
-    };
-  };
-
   const NS = 48, NT = 32, stride = NT + 1;
   const grid = [], touched = [];
-
   for (let i = 0; i <= NS; i++) {
     const s = (i/NS)*2 - 1;
 
-    // Диагональ: P2 и P3 плавно поворачиваются по s
-    const f = (diagSign * s + 1) * 0.5;
-    const d3 = dPhiMax * f;
-    const d2 = d3 * 0.45;
+    // === ДИАГОНАЛЬ: конец колонки скользит по оболочке головы ===
+    const f = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
+    const d3 = dPhiMax * f;                 // угол скольжения конца пряди
+    const d2 = d3 * 0.45;                   // середина кривой следует мягче
     const c2s = { y: -R2 * Math.sin(phi2 + d2), z: R2 * Math.cos(phi2 + d2) };
     const c3s = { y: -R3 * Math.sin(phi3 + d3), z: R3 * Math.cos(phi3 + d3) };
-    const skel = [SKELETON[0], SKELETON[1], c2s, c3s];
 
     const row = [], trow = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j/NT;
-      const B = bezier(t, skel);
+      const t = j/NT, u = 1-t;
+      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
+      let yc = w0*c0.y + w1*c1.y + w2*c2s.y + w3*c3s.y;
+      let zc = w0*c0.z + w1*c1.z + w2*c2s.z + w3*c3s.z;
+      if (t > 0.01) {
+        const minR = 1.015, rsq = yc*yc + zc*zc;
+        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
+      }
       const prof = widthProfile(t);
       const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
+      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
-      // === ШИРИНА / ГЛУБИНА / ВЫСОТА (v8.5, работает) ===
-      const xu = -B.y * Math.sin(theta);   // ширина: -depth * sin(θ)
-      const yu =  B.y * Math.cos(theta);   // глубина: depth * cos(θ)
-      let zu = B.z;                        // высота: bezier height
-
-      // Изгиб и V — только у среза, только центр
-      const tipOnly = t * t * (3 - 2 * t);
       const smoothEdge = 1 - s * s;
       const vEdge = 1 - Math.abs(s);
-      zu += -tipCurve  * smoothEdge * tipOnly
-          + -tipVDepth * vEdge      * tipOnly;
+      const tipOnly = t * t * (3 - 2 * t);
+
+      let zu = zc
+        - tipCurve  * smoothEdge * tipOnly
+        - tipVDepth * vEdge      * tipOnly;
 
       const [cx, cy, cz, was] = softCollide(xu, yu, zu);
       row.push([cx, cy, cz]);
@@ -434,7 +428,7 @@ function buildBangs(p, ball) {
     grid.push(row); touched.push(trow);
   }
 
-  // Сглаживание (как в v8.5)
+  // === СГЛАЖИВАНИЕ ПО ВСЕЙ СЕТКЕ (ровный контур без заломов) ===
   const SMOOTH_ITERS = 2;
   for (let it = 0; it < SMOOTH_ITERS; it++) {
     const next = grid.map(r => r.map(v => v.slice()));
@@ -453,7 +447,7 @@ function buildBangs(p, ball) {
     }
   }
 
-  // Сборка
+  // === Сборка BufferGeometry ===
   const pos = [], idx = [];
   for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
     const pp = grid[i][j];
@@ -479,7 +473,7 @@ function buildBangs(p, ball) {
   }
   nAttr.needsUpdate = true;
 
-  // Контур
+  // === Контур для обводки ===
   const loop = [];
   const pushPt = (pp) => {
     const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
@@ -497,33 +491,11 @@ function buildBangs(p, ball) {
   return { surface, outline: outlineBuilder.geometry() };
 }
 
-/* ============================================================
- * 4. СБОРЩИК ВСЕГО
- * ============================================================ */
-function buildAll(state, margin) {
-  const ball = makeBall(state);
-  
-  // 1. Сфера
-  const sphereGeo = sphereGeometry({ cut: state.cut, r0: state.r0, top: state.top, back: state.back });
-  
-  // 2. Каркас (Guides)
-  const guides = { red: new GeoBuilder(), blue: new GeoBuilder() };
-  const addGuide = (id, color, pts, closed) => {
-    const builder = color === 'red' ? guides.red : guides.blue;
-    addTube(builder, pts.map(v3), closed, 0.012);
-  };
-  buildGuides(state, ball, addGuide);
-
-  // 3. Чёлка
-  const bangs = buildBangs(state, ball);
-
-  return {
-    sphere: sphereGeo,
-    red: guides.red.geometry(),
-    blue: guides.blue.geometry(),
-    bangs: bangs.surface,
-    bangsOutline: bangs.outline
-  };
+function buildAll(p, line, ball = makeBall(p)) {
+  const red = new GeoBuilder(), blue = new GeoBuilder();
+  buildGuides(p, ball, (id, col, pts, closed) => addTube(col==='red'?red:blue, pts.map(v3), closed, line));
+  const bangs = buildBangs(p, ball);
+  return { sphere: sphereGeometry(p), red: red.geometry(), blue: blue.geometry(), bangs: bangs.surface, bangsOutline: bangs.outline };
 }
 
 /* ============================================================
@@ -648,15 +620,8 @@ function rebuild() {
 const sliderSyncs = {};
 function bindSlider(id, key, fmt) {
   const input = document.getElementById(id), out = document.getElementById(id + '-val');
-  const sync = () => {
-    const val = Number.isFinite(state[key]) ? state[key] : 0;
-    input.value = val; out.textContent = fmt(val);
-  };
-  input.addEventListener('input', () => {
-    state[key] = Number(input.value);
-    out.textContent = fmt(state[key]);
-    rebuild();
-  });
+  const sync = () => { input.value = state[key]; out.textContent = fmt(state[key]); };
+  input.addEventListener('input', () => { state[key] = Number(input.value); out.textContent = fmt(state[key]); rebuild(); });
   sync();
   sliderSyncs[key] = sync;
 }
@@ -791,13 +756,7 @@ function fitLandmarks() {
   const eye = (t) => v3(ball.stretch(half*Math.cos(t), rho*Math.sin(t), zu));
   return [eye(-Math.PI/2 - A), eye(-Math.PI/2 + A), v3(ball.stretch(0,0,-1))];
 }
-function updateMarkers() { 
-  const L = fitLandmarks(); 
-  markers.forEach((m, i) => { 
-    if(L[i]) m.position.copy(L[i]); 
-    m.visible = fitMode; 
-  }); 
-}
+function updateMarkers() { const L = fitLandmarks(); markers.forEach((m, i) => { m.position.copy(L[i]); m.visible = fitMode; }); }
 function clearFitDots() { fitDots.forEach(d => d.remove()); fitDots = []; }
 function setFitMode(on) {
   fitMode = on; fitBtn.classList.toggle('active', on); el.classList.toggle('fit-cursor', on);
@@ -1131,6 +1090,13 @@ async function ensureBuiltinPresets() {
     name: bp.name,
     params: { ...base, ...bp.params },
   }));
+  // Первый запуск: гарантируем прямую чёлку по умолчанию
+  const straight = presets[0];
+  for (const k of HAIR_KEYS) {
+    if (Number.isFinite(straight.params[k])) state[k] = straight.params[k];
+  }
+  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+  rebuild();
   await persistPresets();
 }
 
