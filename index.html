@@ -406,7 +406,7 @@ function buildBangs(p, ball) {
       let zu = zc
         - tipCurve  * smoothEdge * tipOnly
         - tipVDepth * vEdge      * tipOnly
-        + Math.abs(diag) * diagFactor * 0.5 * tipOnly;
+        - Math.abs(diag) * diagFactor * 0.5 * tipOnly;
 
       const [cx, cy, cz, was] = softCollide(xu, yu, zu);
       row.push([cx, cy, cz]);
@@ -509,7 +509,7 @@ const head = new THREE.Group(); head.position.set(0, 0.18, 0); scene.add(head);
 
 const sphereMesh = new THREE.Mesh(undefined, new THREE.MeshToonMaterial({
   color: COLORS.gray, gradientMap: gradient,
-  transparent: true, opacity: 0.25, depthWrite: false,
+  transparent: true, opacity: 0.1, depthWrite: false,
 }));
 sphereMesh.renderOrder = 0;
 
