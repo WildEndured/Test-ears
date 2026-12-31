@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v8.2 (Диагональ: один край)</title>
+<title>Голова + чёлка v8.3 (Диагональ: оба края)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -145,12 +145,12 @@
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_tip_v_depth">Глубина V (центр)</label><output id="hair_tip_v_depth-val"></output><input type="range" id="hair_tip_v_depth" min="-0.5" max="0.5" step="0.01"></div>
-    <div class="slider"><label for="hair_diag">Диагональ чёлки (правый край)</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
+    <div class="slider"><label for="hair_diag">Диагональ чёлки</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
 
     <p class="hint">
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
-      «Диагональ»: сдвигается только правый край среза, левый остаётся на месте. &gt;0 — правый короче.<br>
+      «Диагональ»: &gt;0 — правый край короче, &lt;0 — левый край короче.<br>
       Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
     </p>
   </aside>
@@ -331,7 +331,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v8.2 (ДИАГОНАЛЬ: ТОЛЬКО ОДИН КРАЙ)
+ * 3. ЧЁЛКА — v8.3 (ДИАГОНАЛЬ: СИММЕТРИЧНО — ОБА КРАЯ)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -397,15 +397,16 @@ function buildBangs(p, ball) {
       const vEdge = 1 - Math.abs(s);
       const tipOnly = t * t * (3 - 2 * t);
 
-      // === ДИАГОНАЛЬ: двигается ТОЛЬКО правый край ===
-      // uDiag ∈ [0,1]: 0 на левом краю (s=-1), 1 на правом (s=+1)
-      // левый край зафиксирован; правый сдвигается на diag*0.5
-      const uDiag = (s + 1) * 0.5;
+      // === ДИАГОНАЛЬ: знак определяет, какой край опускается ===
+      // diag > 0 — опускается (укорачивается) правый край
+      // diag < 0 — опускается (укорачивается) левый край
+      const diagSign = diag >= 0 ? 1 : -1;
+      const diagFactor = (diagSign * s + 1) * 0.5; // 0 на фиксированной стороне, 1 на подвижной
 
       let zu = zc
         - tipCurve  * smoothEdge * tipOnly
         - tipVDepth * vEdge      * tipOnly
-        + diag      * uDiag * 0.5 * tipOnly;
+        + Math.abs(diag) * diagFactor * 0.5 * tipOnly;
 
       const [cx, cy, cz, was] = softCollide(xu, yu, zu);
       row.push([cx, cy, cz]);
@@ -1002,7 +1003,8 @@ const BUILTIN_PRESETS = [
   { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0 } },
   { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0 } },
   { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0 } },
-  { name: 'Диагональная чёлка', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: 0.5 } },
+  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: 0.5 } },
+  { name: 'Диагональная чёлка (лев.)', params: { hair_tip_curve: 0,  hair_tip_v_depth: 0,    hair_diag: -0.5 } },
 ];
 
 async function loadPresetsDB() {
