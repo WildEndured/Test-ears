@@ -339,8 +339,8 @@ function buildGuides(p, ball, add) {
  *    вокруг центра головы. Кривая всегда остаётся в t∈[0,1],
  *    конец пряди скользит по той же оболочке, облегая голову.
  *    НОВОЕ: угол скольжения растёт по выпуклой степени u^ease —
- *    линия среза становится дугой-свипом (почти горизонталь у
- *    фиксированного края, отвесный обрыв к острию у подвижного).
+ *    линия среза становится дугой-свипом (горизонталь у固定 края,
+ *    отвесный обрыв к острию у подвижного), как в референсе.
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -706,7 +706,7 @@ const endPointer = (e) => {
     gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false }; pinch = null;
   } else if (pointers.size >= 2) {
     const [a,b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
+    pinch = { dist: Math.hypot(a.x-a.x+b.x-b.x, 0) || Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
   } else { gesture = null; pinch = null; }
 };
 el.addEventListener('pointerup', endPointer); el.addEventListener('pointercancel', endPointer);
@@ -841,4 +841,324 @@ function solvePose(targets) {
   const sols = [], perms = [[0,1,2],[1,0,2]], yaws = [-60,-30,0,30,60], pitches = [-25,0,25];
   const X = new THREE.Vector3(1,0,0), Y = new THREE.Vector3(0,1,0);
   const qy = new THREE.Quaternion(), qp = new THREE.Quaternion(), q0 = new THREE.Quaternion();
-  for (const perm of perms) for (const yaw of yaws
+  for (const perm of perms) for (const yaw of yaws) for (const pitch of pitches) {
+    qy.setFromAxisAngle(Y, yaw*DEG); qp.setFromAxisAngle(X, pitch*DEG); q0.copy(qy).multiply(qp);
+    const ang = 2*Math.acos(Math.min(1, Math.max(-1, q0.w)));
+    const s = Math.sqrt(Math.max(0, 1 - q0.w*q0.w));
+    const rv = s < 1e-8 ? [0,0,0] : [q0.x/s*ang, q0.y/s*ang, q0.z/s*ang];
+    let p = [rv[0],rv[1],rv[2], px0,py0, Math.log(z0)];
+    let lam = 1e-3, c = cost(p, perm);
+    for (let it = 0; it < 60; it++) {
+      if (c < 1e-16) break; resid(p, perm, r);
+      const J = [...Array(6)].map(() => new Float64Array(6)), eps = 1e-4;
+      for (let j = 0; j < 6; j++) {
+        const old = p[j];
+        p[j] = old + eps; resid(p, perm, rp);
+        p[j] = old - eps; resid(p, perm, rm); p[j] = old;
+        for (let i = 0; i < 6; i++) J[i][j] = (rp[i]-rm[i])/(2*eps);
+      }
+      const A = [...Array(6)].map(() => new Array(6).fill(0));
+      const g = new Array(6).fill(0);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+        let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*J[k][j]; A[i][j] = s;
+      }
+      for (let i = 0; i < 6; i++) { let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*r[k]; g[i] = -s; }
+      let accepted = false;
+      for (let t = 0; t < 10; t++) {
+        const Ad = A.map((row, i) => row.map((val, j) => val + (i===j ? lam*(A[i][i]+1e-9) : 0)));
+        const d = solve6(Ad, g);
+        if (!d) { lam *= 10; continue; }
+        const pn = p.slice();
+        for (let i = 0; i < 6; i++) pn[i] += d[i];
+        pn[5] = Math.min(LZMAX, Math.max(LZMIN, pn[5]));
+        pn[3] = Math.min(4, Math.max(-4, pn[3]));
+        pn[4] = Math.min(4, Math.max(-4, pn[4]));
+        const cn = cost(pn, perm);
+        if (cn < c) { p = pn; c = cn; lam = Math.max(1e-9, lam/3); accepted = true; break; }
+        lam *= 10;
+      }
+      if (!accepted) break;
+    }
+    const rms = Math.sqrt(c/3)*h;
+    if (rms > Math.max(2.5, h*0.004)) continue;
+    rotvecToQ(p, q); v.set(0,0,1).applyQuaternion(q); if (v.z < -0.05) continue;
+    const zoom = clampZoom(Math.exp(p[5]));
+    const cand = { view: { q: [q.x,q.y,q.z,q.w], pos: [p[3],p[4]], zoom }, cost: c, quat: q.clone() };
+    let dup = false;
+    for (const s of sols) {
+      if (s.quat.angleTo(cand.quat) < 8*DEG && Math.abs(Math.log(s.view.zoom/zoom)) < 0.2) {
+        if (cand.cost < s.cost) { s.view = cand.view; s.cost = cand.cost; s.quat = cand.quat; }
+        dup = true; break;
+      }
+    }
+    if (!dup) sols.push(cand);
+  }
+  sols.sort((a,b) => a.cost - b.cost);
+  return sols.slice(0, 6).map(s => s.view);
+}
+
+/* ============================================================
+ * 11. ПОДЛОЖКА
+ * ============================================================ */
+const SLOTS = ['front', 'side', 'oblique'];
+const UL_PARAMS = [
+  { key: 'scale',  min: 0.2, max: 3,    step: 0.01, def: 1,   fmt: v => `${Math.round(v*100)}%` },
+  { key: 'rot',    min: -180, max: 180, step: 1,    def: 0,   fmt: v => `${v}°` },
+  { key: 'transp', min: 0,   max: 0.95, step: 0.01, def: 0.3, fmt: v => `${Math.round(v*100)}%` },
+];
+const defaultSlot = () => Object.fromEntries(UL_PARAMS.map(p => [p.key, p.def]));
+const ulState = {
+  tab: 'front',
+  slots: Object.fromEntries(SLOTS.map(s => [s, defaultSlot()])),
+};
+const images = {};
+
+const DB_NAME = 'bangs-head-underlay-v1', STORE = 'underlays', PRESET_STORE = 'presets';
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((res, rej) => {
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE);
+      if (!d.objectStoreNames.contains(PRESET_STORE)) d.createObjectStore(PRESET_STORE);
+    };
+    req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error);
+  });
+  return dbPromise;
+}
+async function runDB(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, mode); const out = fn(tx.objectStore(store));
+    tx.oncomplete = () => res(out?.result); tx.onerror = () => rej(tx.error);
+  });
+}
+async function saveImage(slot, blob, name) { try { await runDB(STORE, 'readwrite', s => s.put({blob, name}, slot)); } catch{} }
+async function deleteImage(slot) { try { await runDB(STORE, 'readwrite', s => s.delete(slot)); } catch{} }
+async function loadImages(slots) {
+  const out = {};
+  try { for (const slot of slots) { const v = await runDB(STORE, 'readonly', s => s.get(slot)); if (v?.blob instanceof Blob) out[slot] = v; } } catch{}
+  return out;
+}
+
+const ulImg = document.getElementById('underlay-img');
+const ulName = document.getElementById('ul-name');
+const ulSlidersDiv = document.getElementById('ul-sliders');
+const ulTabs = document.querySelectorAll('#underlay-tabs .btn');
+const curSlot = () => ulState.slots[ulState.tab];
+
+function renderUnderlay() {
+  ulTabs.forEach(b => {
+    b.classList.toggle('active', b.dataset.slot === ulState.tab);
+    b.classList.toggle('has-image', !!images[b.dataset.slot]);
+  });
+  const slotSt = curSlot(), imgData = images[ulState.tab];
+  ulName.textContent = imgData ? imgData.name : 'Файл, drag&drop или Ctrl+V';
+  document.getElementById('ul-remove').hidden = !imgData;
+  ulSlidersDiv.hidden = !imgData;
+  document.getElementById('ul-scale').value = slotSt.scale; document.getElementById('ul-scale-val').textContent = Math.round(slotSt.scale*100)+'%';
+  document.getElementById('ul-rot').value = slotSt.rot; document.getElementById('ul-rot-val').textContent = slotSt.rot+'°';
+  document.getElementById('ul-transp').value = slotSt.transp; document.getElementById('ul-transp-val').textContent = Math.round(slotSt.transp*100)+'%';
+  if (!imgData) { ulImg.removeAttribute('src'); return; }
+  if (ulImg.src !== imgData.url) ulImg.src = imgData.url;
+  const stW = glHost.clientWidth, stH = glHost.clientHeight;
+  const fit = Math.min(stW/imgData.w, stH/imgData.h);
+  ulImg.style.width = `${imgData.w*fit}px`; ulImg.style.height = `${imgData.h*fit}px`;
+  ulImg.style.transform = `translate(-50%, -50%) rotate(${slotSt.rot}deg) scale(${slotSt.scale})`;
+  ulImg.style.opacity = String(1 - slotSt.transp);
+}
+ulTabs.forEach(b => b.addEventListener('click', () => { ulState.tab = b.dataset.slot; renderUnderlay(); }));
+
+function loadFile(file, { slot = ulState.tab, name = file?.name, persist = true } = {}) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const url = URL.createObjectURL(file); const img = new Image();
+  img.onload = () => {
+    if (images[slot]?.url) URL.revokeObjectURL(images[slot].url);
+    images[slot] = { url, name: name || 'Вставленное', w: img.naturalWidth, h: img.naturalHeight };
+    if (persist) saveImage(slot, file, images[slot].name);
+    renderUnderlay();
+  };
+  img.onerror = () => URL.revokeObjectURL(url); img.src = url;
+}
+document.getElementById('ul-pick').onclick = () => document.getElementById('ul-input').click();
+document.getElementById('ul-input').onchange = (e) => { loadFile(e.target.files[0]); e.target.value=''; };
+document.getElementById('ul-remove').onclick = () => {
+  const slot = ulState.tab;
+  if (images[slot]?.url) URL.revokeObjectURL(images[slot].url);
+  delete images[slot]; deleteImage(slot); renderUnderlay();
+};
+['scale','rot','transp'].forEach(k => {
+  document.getElementById(`ul-${k}`).addEventListener('input', (e) => { curSlot()[k] = Number(e.target.value); renderUnderlay(); });
+});
+
+document.addEventListener('paste', (e) => {
+  const item = [...(e.clipboardData?.items ?? [])].find(i => i.type.startsWith('image/'));
+  if (item) { e.preventDefault(); loadFile(item.getAsFile()); }
+});
+let dragDepth = 0; const dropCover = document.getElementById('drop-cover');
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; dropCover.hidden = false; } });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; dropCover.hidden = true; } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); dragDepth = 0; dropCover.hidden = true; loadFile(e.dataTransfer.files[0]); } });
+
+/* ============================================================
+ * 12. ПРЕСЕТЫ ЧЁЛОК (только параметры чёлки)
+ * ============================================================ */
+const presetListEl = document.getElementById('preset-list');
+const presetNameEl = document.getElementById('preset-name');
+const presetSaveBtn = document.getElementById('preset-save');
+const presetUpdateBtn = document.getElementById('preset-update');
+const presetDeleteBtn = document.getElementById('preset-delete');
+
+let presets = [];
+let selectedPresetId = null;
+
+const makePresetId = () => 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+const BUILTIN_PRESETS = [
+  { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0 } },
+  { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0 } },
+  { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0 } },
+  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: 0.5 } },
+  { name: 'Диагональная чёлка (лев.)',  params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: -0.5 } },
+];
+
+async function loadPresetsDB() {
+  try {
+    const rows = await runDB(PRESET_STORE, 'readonly', s => s.getAll());
+    return Array.isArray(rows) ? rows : [];
+  } catch {
+    try { return JSON.parse(localStorage.getItem('hair-presets') || '[]'); } catch { return []; }
+  }
+}
+async function savePresetsDB(list) {
+  try {
+    await runDB(PRESET_STORE, 'readwrite', s => { s.clear(); for (const p of list) s.put(p, p.id); });
+  } catch {
+    try { localStorage.setItem('hair-presets', JSON.stringify(list)); } catch {}
+  }
+}
+
+function renderPresets() {
+  presetListEl.innerHTML = '';
+  if (!presets.length) {
+    const empty = document.createElement('div');
+    empty.className = 'preset-empty';
+    empty.textContent = 'Пресетов чёлок пока нет. Настройте чёлку и нажмите «Сохранить».';
+    presetListEl.appendChild(empty);
+  } else {
+    for (const p of presets) {
+      const row = document.createElement('div');
+      row.className = 'preset-item';
+      const btn = document.createElement('button');
+      btn.className = 'btn' + (p.id === selectedPresetId ? ' active' : '');
+      btn.textContent = p.name;
+      btn.title = p.name;
+      btn.addEventListener('click', () => {
+        selectedPresetId = p.id;
+        applyPreset(p);
+        renderPresets();
+      });
+      row.appendChild(btn);
+      presetListEl.appendChild(row);
+    }
+  }
+  const hasSel = !!selectedPresetId;
+  presetUpdateBtn.disabled = !hasSel;
+  presetDeleteBtn.disabled = !hasSel;
+}
+
+function getHairParams() {
+  const out = {};
+  for (const k of HAIR_KEYS) out[k] = state[k];
+  return out;
+}
+function applyPreset(p) {
+  if (!p?.params) return;
+  for (const k of HAIR_KEYS) {
+    if (Number.isFinite(p.params[k])) state[k] = p.params[k];
+  }
+  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+  rebuild();
+  pushHistory();
+}
+
+async function persistPresets() {
+  await savePresetsDB(presets);
+}
+
+async function ensureBuiltinPresets() {
+  if (presets.length) return;
+  const base = getHairParams();
+  presets = BUILTIN_PRESETS.map((bp, i) => ({
+    id: 'builtin_' + i,
+    name: bp.name,
+    params: { ...base, ...bp.params },
+  }));
+  // Первый запуск: гарантируем прямую чёлку по умолчанию
+  const straight = presets[0];
+  for (const k of HAIR_KEYS) {
+    if (Number.isFinite(straight.params[k])) state[k] = straight.params[k];
+  }
+  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+  rebuild();
+  await persistPresets();
+}
+
+presetSaveBtn.addEventListener('click', async () => {
+  const raw = presetNameEl.value.trim() || `Пресет чёлки ${presets.length + 1}`;
+  const name = raw.slice(0, 40);
+  const existing = presets.find(p => p.name === name);
+  if (existing) {
+    if (!confirm(`Пресет чёлки «${name}» уже существует. Перезаписать?`)) return;
+    existing.params = getHairParams();
+    selectedPresetId = existing.id;
+  } else {
+    const item = { id: makePresetId(), name, params: getHairParams() };
+    presets.push(item);
+    selectedPresetId = item.id;
+  }
+  presetNameEl.value = '';
+  await persistPresets();
+  renderPresets();
+});
+
+presetUpdateBtn.addEventListener('click', async () => {
+  const p = presets.find(x => x.id === selectedPresetId);
+  if (!p) return;
+  p.params = getHairParams();
+  await persistPresets();
+  renderPresets();
+});
+
+presetDeleteBtn.addEventListener('click', async () => {
+  const idx = presets.findIndex(x => x.id === selectedPresetId);
+  if (idx < 0) return;
+  const p = presets[idx];
+  if (!confirm(`Удалить пресет чёлки «${p.name}»?`)) return;
+  presets.splice(idx, 1);
+  selectedPresetId = null;
+  await persistPresets();
+  renderPresets();
+});
+
+/* ============================================================
+ * 13. СТАРТ
+ * ============================================================ */
+resize();
+rebuild();
+requestRender();
+renderPresets();
+loadImages(SLOTS).then(saved => {
+  for (const [slot, v] of Object.entries(saved)) loadFile(v.blob, { slot, name: v.name, persist: false });
+});
+loadPresetsDB().then(async list => {
+  presets = list;
+  await ensureBuiltinPresets();
+  renderPresets();
+});
+</script>
+</body>
+</html>
