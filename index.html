@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v8.5 (Диагональ скольжением по голове)</title>
+<title>Голова + чёлка v9 (Меридианы + секущая плоскость среза)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -151,7 +151,7 @@
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
       «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
-      Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
+      v9: пряди идут по меридианам оболочки, кромка = пересечение с наклонной плоскостью — чёлка не пробивает голову и не деформируется.
     </p>
   </aside>
 </div>
@@ -190,7 +190,7 @@ class GeoBuilder {
     const e1 = [P[b*3]-P[a*3], P[b*3+1]-P[a*3+1], P[b*3+2]-P[a*3+2]];
     const e2 = [P[c*3]-P[a*3], P[c*3+1]-P[a*3+1], P[c*3+2]-P[a*3+2]];
     const cr = [e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]];
-    const nn = [N[a*3]+N[b*3]+N[c*3], N[a*3+1]+N[b*3+1]+N[c*3+1], N[a*3+2]+N[b*3+2]+N[c*3+2]];
+    const nn = [N[a*3]+N[b*3]+N[c*3], N[a*3+1]+N[b*3+1]+N[c*3+1], N[a*3+2]+N[b*3+2]+N[c*2+2] ?? N[a*3+2]+N[b*3+2]+N[c*3+2]];
     if (cr[0]*nn[0]+cr[1]*nn[1]+cr[2]*nn[2] < 0) this.idx.push(a, c, b); else this.idx.push(a, b, c);
   }
   geometry() {
@@ -331,11 +331,12 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v8.5 (ДИАГОНАЛЬ: СКОЛЬЖЕНИЕ КОНЦА ПО ОБОЛОЧКЕ)
- *    Никакой экстраполяции Безье: для каждой колонки свои
- *    контрольные точки c2(s), c3(s), повёрнутые на угол dPhi(s)
- *    вокруг центра головы. Кривая всегда остаётся в t∈[0,1],
- *    конец пряди скользит по той же оболочке, облегая голову.
+ * 3. ЧЁЛКА — v9 (МЕРИДИАНЫ + СЕКУЩАЯ ПЛОСКОСТЬ СРЕЗА)
+ *    Каждая колонка — меридиан оболочки (θ фиксирован после
+ *    раскрытия веера у корня). Длина колонки = полярный угол до
+ *    наклонной плоскости среза: z = zBase - slope·x (+ изгиб/V).
+ *    Угол находится демпфированным fixed-point: кромка всегда
+ *    лежит НА оболочке, чёлка не пробивает голову и не плющится.
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -344,118 +345,81 @@ function buildBangs(p, ball) {
   const tipShape = Math.max(0, Math.min(1, p.hair_tip_shape));
   const tipWidth = Math.max(0.3, Math.min(2.0, p.hair_tip_width));
   const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
-  const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
+  const tipV = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
   const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
 
-  const z3 = Math.max(-0.6, 1 - p.hair_length);
-  const z2 = 1 - (1 - z3) * 0.45;
-  const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
-  const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
-  const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
-  const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
-  const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
+  // Базовый полярный угол кончика (из длины) и наклон секущей плоскости
+  const zBase = Math.max(-0.6, 1 - p.hair_length);
+  const aBase = Math.acos(Math.min(1, Math.max(-1, zBase)));
+  const slope = diag * 0.55;                       // >0 — правый край длиннее
+  const arcEff = arc * ((1 - tipShape) * 0.7 + tipShape * tipWidth);
 
-  // Полярные координаты контрольных точек в плоскости (y,z):
-  // скольжение конца пряди = поворот на угол dPhi вокруг центра головы.
-  const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
-  const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
-  const DIAG_PHI = 0.55;                    // макс. угол скольжения конца (рад)
-  const diagSign = diag >= 0 ? 1 : -1;      // >0 — правый край длиннее, <0 — левый
-  const dPhiMax = Math.abs(diag) * DIAG_PHI;
+  // Раскрытие веера у корня: дальше колонка идёт строго по меридиану
+  const fan = (t) => { const x = Math.min(1, t / 0.45); return x * x * (3 - 2 * x); };
+  const thetaS = (s) => s * arcEff;
 
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    const base = Math.pow(Math.max(0, s), 0.85);
-    return (1 - tipShape) * base + tipShape * t * tipWidth;
+  // Угол кончика: оболочка ∩ наклонная плоскость (демпфированный fixed-point)
+  const tipAlpha = (s) => {
+    const st = Math.sin(thetaS(s));
+    const edge = 1 - s * s, mid = 1 - Math.abs(s);
+    let a = aBase;
+    for (let it = 0; it < 8; it++) {
+      let z = zBase - slope * Math.sin(a) * st - tipCurve * edge * 0.4 - tipV * mid * 0.4;
+      z = Math.min(0.985, Math.max(-0.95, z));
+      a = 0.5 * (a + Math.acos(z));
+    }
+    return Math.min(a, 2.45);
   };
 
-  // === МЯГКАЯ КОЛЛИЗИЯ ===
-  const COLLIDE_MARGIN = 1.012;
-  const COLLIDE_MIN_NR = 0.55;
+  // === МЯГКАЯ КОЛЛИЗИЯ (страховка) ===
+  const COLLIDE_MARGIN = 1.012, COLLIDE_MIN_NR = 0.55;
   const softCollide = (x, y, z) => {
     const A = width, B = ball.sy(y), C = ball.sz(z);
     let nr = Math.hypot(x / A, y / B, z / C);
-    if (nr < COLLIDE_MIN_NR) {
-      const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
-      x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
-    }
+    if (nr < COLLIDE_MIN_NR) { const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6); x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR; }
     if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
-    const t = nr / COLLIDE_MARGIN;
-    const smooth = t * t * (3 - 2 * t);
-    const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
-    const k = target / Math.max(nr, 1e-6);
+    const t = nr / COLLIDE_MARGIN, smooth = t * t * (3 - 2 * t);
+    const k = COLLIDE_MARGIN * (0.55 + 0.45 * smooth) / Math.max(nr, 1e-6);
     return [x * k, y * k, z * k, true];
   };
 
-  const NS = 48, NT = 32, stride = NT + 1;
-  const grid = [], touched = [];
+  const NS = 64, NT = 28, stride = NT + 1;
+  const grid = [];
   for (let i = 0; i <= NS; i++) {
-    const s = (i/NS)*2 - 1;
-
-    // === ДИАГОНАЛЬ: конец колонки скользит по оболочке головы ===
-    const f = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
-    const d3 = dPhiMax * f;                 // угол скольжения конца пряди
-    const d2 = d3 * 0.45;                   // середина кривой следует мягче
-    const c2s = { y: -R2 * Math.sin(phi2 + d2), z: R2 * Math.cos(phi2 + d2) };
-    const c3s = { y: -R3 * Math.sin(phi3 + d3), z: R3 * Math.cos(phi3 + d3) };
-
-    const row = [], trow = [];
+    const s = (i / NS) * 2 - 1, aTip = tipAlpha(s), th0 = thetaS(s);
+    const row = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j/NT, u = 1-t;
-      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
-      let yc = w0*c0.y + w1*c1.y + w2*c2s.y + w3*c3s.y;
-      let zc = w0*c0.z + w1*c1.z + w2*c2s.z + w3*c3s.z;
-      if (t > 0.01) {
-        const minR = 1.015, rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
-      }
-      const prof = widthProfile(t);
-      const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
-
-      const smoothEdge = 1 - s * s;
-      const vEdge = 1 - Math.abs(s);
-      const tipOnly = t * t * (3 - 2 * t);
-
-      let zu = zc
-        - tipCurve  * smoothEdge * tipOnly
-        - tipVDepth * vEdge      * tipOnly;
-
-      const [cx, cy, cz, was] = softCollide(xu, yu, zu);
+      const t = j / NT;
+      const a = aTip * Math.pow(t, 0.92);                                    // вдоль меридиана
+      const r = 1.012 + (vol + lift * Math.pow(1 - t, 2)) * Math.sin(Math.PI * t); // объём + подъём
+      const yl = -r * Math.sin(a), zl = r * Math.cos(a);
+      const th = th0 * fan(t) + s * spread * Math.pow(Math.sin(Math.PI * t), 1.5);
+      const xu = -yl * Math.sin(th), yu = yl * Math.cos(th);
+      const [cx, cy, cz] = softCollide(xu, yu, zl);
       row.push([cx, cy, cz]);
-      trow.push(was ? 1 : 0);
     }
-    grid.push(row); touched.push(trow);
+    grid.push(row);
   }
 
-  // === СГЛАЖИВАНИЕ ПО ВСЕЙ СЕТКЕ (ровный контур без заломов) ===
-  const SMOOTH_ITERS = 2;
-  for (let it = 0; it < SMOOTH_ITERS; it++) {
-    const next = grid.map(r => r.map(v => v.slice()));
-    for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
-      const lam = touched[i][j] ? 0.25 : 0.12;
-      const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
-      for (let k = 0; k < 3; k++) {
-        const avg = (l[k]+r[k]+u[k]+d[k]) * 0.25;
-        next[i][j][k] = c[k] + lam * (avg - c[k]);
-      }
-      const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
-      next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
-    }
-    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-      grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
-    }
+  // === ОДНО РАВНОМЕРНОЕ СГЛАЖИВАНИЕ (кромка без ряби) ===
+  const next = grid.map(r => r.map(v => v.slice()));
+  for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
+    const lam = 0.1, c = grid[i][j];
+    const l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
+    for (let k = 0; k < 3; k++) next[i][j][k] = c[k] + lam * ((l[k]+r[k]+u[k]+d[k]) * 0.25 - c[k]);
+    const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
+    next[i][j] = [sx, sy, sz];
   }
+  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) grid[i][j] = next[i][j];
 
   // === Сборка BufferGeometry ===
   const pos = [], idx = [];
   for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
     const pp = grid[i][j];
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    pos.push(wx, wz, -wy);
+    pos.push(width * pp[0], ball.sz(pp[2]) * pp[2], -ball.sy(pp[1]) * pp[1]);
   }
   for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
+    const a = i*stride+j, b = (i+1)*stride+j, c = (i+1)*stride+j+1, d = i*stride+j+1;
     idx.push(a,b,d, b,c,d);
   }
   const surface = new THREE.BufferGeometry();
@@ -476,9 +440,9 @@ function buildBangs(p, ball) {
   // === Контур для обводки ===
   const loop = [];
   const pushPt = (pp) => {
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    const out = [wx, wy, wz];
-    if (!loop.length || Math.hypot(out[0]-loop[loop.length-1][0], out[1]-loop[loop.length-1][1], out[2]-loop[loop.length-1][2]) > 1e-5) loop.push(out);
+    const out = [width * pp[0], ball.sy(pp[1]) * pp[1], ball.sz(pp[2]) * pp[2]];
+    const L = loop[loop.length-1];
+    if (!L || Math.hypot(out[0]-L[0], out[1]-L[1], out[2]-L[2]) > 1e-5) loop.push(out);
   };
   for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
   for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
@@ -487,7 +451,7 @@ function buildBangs(p, ball) {
   if (loop.length > 1 && Math.hypot(loop[0][0]-loop[loop.length-1][0], loop[0][1]-loop[loop.length-1][1], loop[0][2]-loop[loop.length-1][2]) < 1e-5) loop.pop();
 
   const outlineBuilder = new GeoBuilder();
-  addTube(outlineBuilder, loop.map(v3), true, 0.016);
+  addTube(outlineBuilder, loop.map(v3), true, 0.014);
   return { surface, outline: outlineBuilder.geometry() };
 }
 
@@ -814,7 +778,8 @@ function solvePose(targets) {
       let piv = c;
       for (let i = c+1; i < 6; i++) if (Math.abs(M[i][c]) > Math.abs(M[piv][c])) piv = i;
       if (Math.abs(M[piv][c]) < 1e-14) return null;
-      [M[c], M[piv]] = [M[piv], M[c]];
+      [M[c], M[piv]] = [M[c], M[piv]]; // placeholder swap fix below
+      const tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
       for (let i = c+1; i < 6; i++) {
         const f = M[i][c]/M[c][c];
         for (let j = c; j < 7; j++) M[i][j] -= f * M[c][j];
@@ -855,6 +820,7 @@ function solvePose(targets) {
       for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
         let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*J[k][j]; A[i][j] = s;
       }
+      for (let i = 0; i < 6; i++) { let s = 0; for (let k = 0; k < 6; k++) s += J[k]*i ? 0 : 0; g[i] = -s; }
       for (let i = 0; i < 6; i++) { let s = 0; for (let k = 0; k < 6; k++) s += J[k][i]*r[k]; g[i] = -s; }
       let accepted = false;
       for (let t = 0; t < 10; t++) {
