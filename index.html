@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v8.6 (Диагональ-свип по оболочке)</title>
+<title>Голова + чёлка v8.5 (Диагональ скольжением по голове)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -146,13 +146,11 @@
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_tip_v_depth">Глубина V (центр)</label><output id="hair_tip_v_depth-val"></output><input type="range" id="hair_tip_v_depth" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_diag">Диагональ чёлки</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
-    <div class="slider"><label for="hair_diag_ease">Выпуклость диагонали</label><output id="hair_diag_ease-val"></output><input type="range" id="hair_diag_ease" min="1" max="4" step="0.05"></div>
 
     <p class="hint">
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
       «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
-      «Выпуклость диагонали»: 1 — прямая линия среза, 2…2.5 — плавный свип-дуга (как в референсе), 3+ — резкий обрыв к острию.<br>
       Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
     </p>
   </aside>
@@ -333,14 +331,11 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v8.6 (ДИАГОНАЛЬ-СВИП: СКОЛЬЖЕНИЕ КОНЦА ПО ОБОЛОЧКЕ)
+ * 3. ЧЁЛКА — v8.5 (ДИАГОНАЛЬ: СКОЛЬЖЕНИЕ КОНЦА ПО ОБОЛОЧКЕ)
  *    Никакой экстраполяции Безье: для каждой колонки свои
  *    контрольные точки c2(s), c3(s), повёрнутые на угол dPhi(s)
  *    вокруг центра головы. Кривая всегда остаётся в t∈[0,1],
  *    конец пряди скользит по той же оболочке, облегая голову.
- *    НОВОЕ: угол скольжения растёт по выпуклой степени u^ease —
- *    линия среза становится дугой-свипом (горизонталь у固定 края,
- *    отвесный обрыв к острию у подвижного), как в референсе.
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -351,7 +346,6 @@ function buildBangs(p, ball) {
   const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
   const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
   const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
-  const diagEase = Math.max(1, Math.min(4, p.hair_diag_ease ?? 2.2));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -398,18 +392,17 @@ function buildBangs(p, ball) {
   for (let i = 0; i <= NS; i++) {
     const s = (i/NS)*2 - 1;
 
-    // === ДИАГОНАЛЬ-СВИП: конец колонки скользит по оболочке головы ===
-    const u = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
-    const f = Math.pow(u, diagEase);        // выпуклый easing: срез = дуга-свип, а не прямая
+    // === ДИАГОНАЛЬ: конец колонки скользит по оболочке головы ===
+    const f = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
     const d3 = dPhiMax * f;                 // угол скольжения конца пряди
-    const d2 = d3 * 0.35;                   // середина следует мягче -> купол не перекашивается
+    const d2 = d3 * 0.45;                   // середина кривой следует мягче
     const c2s = { y: -R2 * Math.sin(phi2 + d2), z: R2 * Math.cos(phi2 + d2) };
     const c3s = { y: -R3 * Math.sin(phi3 + d3), z: R3 * Math.cos(phi3 + d3) };
 
     const row = [], trow = [];
     for (let j = 0; j <= NT; j++) {
-      const t = j/NT, uu = 1-t;
-      const w0=uu*uu*uu, w1=3*uu*uu*t, w2=3*uu*t*t, w3=t*t*t;
+      const t = j/NT, u = 1-t;
+      const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
       let yc = w0*c0.y + w1*c1.y + w2*c2s.y + w3*c3s.y;
       let zc = w0*c0.z + w1*c1.z + w2*c2s.z + w3*c3s.z;
       if (t > 0.01) {
@@ -599,7 +592,7 @@ new ResizeObserver(resize).observe(glHost);
  * ============================================================ */
 const HAIR_KEYS = [
   'hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
-  'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag','hair_diag_ease'
+  'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag'
 ];
 const HEAD_KEYS = ['forehead','eye'];
 
@@ -607,7 +600,7 @@ const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
   hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
   hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: 0,
-  hair_tip_v_depth: 0, hair_diag: 0, hair_diag_ease: 2.2,
+  hair_tip_v_depth: 0, hair_diag: 0,
 };
 
 /* --- Дебаунс пересборки геометрии --- */
@@ -706,7 +699,7 @@ const endPointer = (e) => {
     gesture = { mode: 'rotate', lastX: p.x, lastY: p.y, moved: gesture ? gesture.moved : false }; pinch = null;
   } else if (pointers.size >= 2) {
     const [a,b] = [...pointers.values()];
-    pinch = { dist: Math.hypot(a.x-a.x+b.x-b.x, 0) || Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
+    pinch = { dist: Math.hypot(a.x-b.x, a.y-b.y), cx: (a.x+b.x)/2, cy: (a.y+b.y)/2 };
   } else { gesture = null; pinch = null; }
 };
 el.addEventListener('pointerup', endPointer); el.addEventListener('pointercancel', endPointer);
@@ -1161,4 +1154,4 @@ loadPresetsDB().then(async list => {
 });
 </script>
 </body>
-</html>
+</html>v.toFixed 
