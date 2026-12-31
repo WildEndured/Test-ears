@@ -359,7 +359,8 @@ function buildBangs(p, ball) {
   // скольжение конца пряди = поворот на угол dPhi вокруг центра головы.
   const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
   const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
-  const DIAG_PHI = 0.55;                    // макс. угол скольжения конца (рад)
+  const DIAG_PHI = 0.55; // макс. угол скольжения конца (рад)
+    const DIAG_EASE = 2.2
   const diagSign = diag >= 0 ? 1 : -1;      // >0 — правый край длиннее, <0 — левый
   const dPhiMax = Math.abs(diag) * DIAG_PHI;
 
@@ -393,11 +394,10 @@ function buildBangs(p, ball) {
     const s = (i/NS)*2 - 1;
 
     // === ДИАГОНАЛЬ: конец колонки скользит по оболочке головы ===
-    const f = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
+    const u = (diagSign * s + 1) * 0.5;     // 0 на фиксированном краю, 1 на подвижном
+    const f = Math.pow(u, DIAG_EASE);       // выпуклый easing: срез = дуга-свип, а не прямая
     const d3 = dPhiMax * f;                 // угол скольжения конца пряди
-    const d2 = d3 * 0.45;                   // середина кривой следует мягче
-    const c2s = { y: -R2 * Math.sin(phi2 + d2), z: R2 * Math.cos(phi2 + d2) };
-    const c3s = { y: -R3 * Math.sin(phi3 + d3), z: R3 * Math.cos(phi3 + d3) };
+    const d2 = d3 * 0.35;                   // середина следует ещё мягче -> купол не перекашивается
 
     const row = [], trow = [];
     for (let j = 0; j <= NT; j++) {
