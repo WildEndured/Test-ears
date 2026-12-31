@@ -414,19 +414,90 @@ function buildBangs(p, ball) {
       const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
       const smoothEdge = 1 - s * s;
-      const vEdge = 1 - Math.abs(s);
-      const tipOnly = t * t * (3 - 2 * t);
+// Полярные координаты контрольных точек в плоскости (y,z)
+const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
+const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
+const DIAG_PHI = 0.55;
+const diagSign = diag >= 0 ? 1 : -1;
+const dPhiMax = Math.abs(diag) * DIAG_PHI;
+const TIP_START = 0.5;   // с какой доли длины включается диагональ (0.5 = вторая половина, 0.85 = только кончик)
 
-      let zu = zc
-        - tipCurve  * smoothEdge * tipOnly
-        - tipVDepth * vEdge      * tipOnly;
+const widthProfile = (t) => {
+  const s = Math.sin(Math.PI * t);
+  const base = Math.pow(Math.max(0, s), 0.85);
+  return (1 - tipShape) * base + tipShape * t * tipWidth;
+};
 
-      const [cx, cy, cz, was] = softCollide(xu, yu, zu);
-      row.push([cx, cy, cz]);
-      trow.push(was ? 1 : 0);
-    }
-    grid.push(row); touched.push(trow);
+// === МЯГКАЯ КОЛЛИЗИЯ ===
+const COLLIDE_MARGIN = 1.012;
+const COLLIDE_MIN_NR = 0.55;
+const softCollide = (x, y, z) => {
+  const A = width, B = ball.sy(y), C = ball.sz(z);
+  let nr = Math.hypot(x / A, y / B, z / C);
+  if (nr < COLLIDE_MIN_NR) {
+    const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
+    x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
   }
+  if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
+  const t = nr / COLLIDE_MARGIN;
+  const smooth = t * t * (3 - 2 * t);
+  const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
+  const k = target / Math.max(nr, 1e-6);
+  return [x * k, y * k, z * k, true];
+};
+
+const NS = 48, NT = 32, stride = NT + 1;
+const grid = [], touched = [];
+for (let i = 0; i <= NS; i++) {
+  const s = (i/NS)*2 - 1;
+  const f = (diagSign * s + 1) * 0.5;   // 0 на фиксированном краю, 1 на подвижном
+  const row = [], trow = [];
+
+  for (let j = 0; j <= NT; j++) {
+    const t = j/NT, u = 1-t;
+    const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
+
+    // 1) Базовая кривая Безье по НЕИЗМЕННЫМ c0,c1,c2,c3
+    let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
+    let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
+
+    // 2) Диагональ: поворачиваем ТОЛЬКО эту точку, с весом, который
+    //    равен 0 в середине и 1 у кончика (кубическое включение).
+    const tipW = Math.pow(Math.max(0, (t - TIP_START) / (1 - TIP_START)), 3);
+    if (tipW > 0) {
+      const dPhi = diagSign * dPhiMax * f * tipW;
+      const R = Math.hypot(yc, zc);
+      const phi = Math.atan2(-yc, zc) + dPhi;
+      yc = -R * Math.sin(phi);
+      zc =  R * Math.cos(phi);
+    }
+
+    // 3) Защита от проваливания в сферу по (y,z) — оставляем как было
+    if (t > 0.01) {
+      const minR = 1.015, rsq = yc*yc + zc*zc;
+      if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
+    }
+
+    // 4) Ширина/угол по дуге
+    const prof = widthProfile(t);
+    const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
+    const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
+
+    // 5) Изгиб и V (как было)
+    const smoothEdge = 1 - s * s;
+    const vEdge = 1 - Math.abs(s);
+    const tipOnly = t * t * (3 - 2 * t);
+    let zu = zc
+      - tipCurve  * smoothEdge * tipOnly
+      - tipVDepth * vEdge      * tipOnly;
+
+    // 6) Мягкая коллизия
+    const [cx, cy, cz, was] = softCollide(xu, yu, zu);
+    row.push([cx, cy, cz]);
+    trow.push(was ? 1 : 0);
+  }
+  grid.push(row); touched.push(trow);
+}
 
   // === СГЛАЖИВАНИЕ ПО ВСЕЙ СЕТКЕ (ровный контур без заломов) ===
   const SMOOTH_ITERS = 2;
