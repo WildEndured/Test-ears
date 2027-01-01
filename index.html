@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.3 (Форма среза по прядям)</title>
+<title>Голова + чёлка v9.4 (Сужение к центру пряди)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -167,7 +167,8 @@
     <div class="slider" id="part2-depth-row" hidden><label for="hair_part_depth2">Глубина прореза 2</label><output id="hair_part_depth2-val"></output><input type="range" id="hair_part_depth2" min="0" max="1" step="0.01"></div>
 
     <p class="hint">
-      «Форма среза»: 0 — дуга, 1 — прямой срез; ползунок на каждую существующую прядь. Без пробора «центр» — вся чёлка; при склейке прядей форма берётся от слота оставшейся пряди.<br>
+      «Форма среза»: 0 — дуга; 1 — без пробора ровный широкий срез, при проборе — остриё в центре своей пряди. Ползунок на каждую существующую прядь; при склейке форма берётся от слота оставшейся пряди.<br>
+      «Сужение к центру»: при проборе прядь стягивается к своему центру тем сильнее, чем больше её форма среза (0.5 — срез вдвое уже). Закрытая щель (глубина 0) сужение отключает.<br>
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
       «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
@@ -354,7 +355,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.3 (форма среза по прядям, склейка при gap=0)
+ * 3. ЧЁЛКА — v9.4 (сужение к центру пряди, форма по прядям)
  * ============================================================ */
 
 /* Раскладка чёлки на пряди — единый источник для геометрии и UI */
@@ -471,15 +472,19 @@ function buildBangs(p, ball) {
   // === Сборка одной пряди ===
   // sStart/sEnd — границы пряди; pullLeft/pullRight — какие края внутренние;
   // sPartLeft/sPartRight — к каким проборам тянуться; depthLeft/depthRight — глубина щели;
-  // tipWidthMul — множитель ширины среза; tipShapeLocal — форма среза этой пряди
+  // tipWidthMul — множитель ширины среза; tipShapeLocal — форма среза этой пряди;
+  // taperMode — 1 при проборе: сужение к центру пряди включено
   const NS = 48, NT = 32;
-  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul = 1, tipShapeLocal = 0.9) => {
+  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul = 1, tipShapeLocal = 0.9, taperMode = 0) => {
     // Ширина и форма среза — свои у каждой пряди
     const widthProfile = (t) => {
       const s = Math.sin(Math.PI * t);
       const base = Math.pow(Math.max(0, s), 0.85);
       return (1 - tipShapeLocal) * base + tipShapeLocal * t * tipWidth * tipWidthMul;
     };
+    // Глубина для сужения: внешние края считаются открытыми (1), внутренние — по своей щели;
+    // min гарантирует, что закрытая щель (depth 0) полностью отключает сужение пряди
+    const taperDepth = Math.min(pullLeft ? depthLeft : 1, pullRight ? depthRight : 1);
     const grid = [], touched = [];
     for (let i = 0; i <= NS; i++) {
       const u = i / NS;
@@ -496,6 +501,13 @@ function buildBangs(p, ball) {
         const sL = pullLeft  ? sStart + (sPartLeft  - sStart) * (1 - depthLeft  * tipOnly) : sStart;
         const sR = pullRight ? sEnd   + (sPartRight - sEnd)   * (1 - depthRight * tipOnly) : sEnd;
         const sGlobal = sL + (sR - sL) * u;
+
+        // Локальное сужение к центру пряди: колонка стягивается к центру текущего ряда.
+        // Сила = форма среза, только при проборе (taperMode), ослабляется глубиной щели.
+        // pull одинаков для всего ряда -> порядок колонок не нарушается (без складок).
+        const pull = tipShapeLocal * tipOnly * taperDepth * taperMode;
+        const sMid = (sL + sR) * 0.5;
+        const sEff = pull > 0 ? sMid + (sGlobal - sMid) * (1 - pull) : sGlobal;
 
         let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
         let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
@@ -515,7 +527,7 @@ function buildBangs(p, ball) {
         }
 
         const prof = widthProfile(t);
-        const theta = sGlobal * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
+        const theta = sEff * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
         const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
 
         const smoothEdge = 1 - sLocal * sLocal;
@@ -595,11 +607,14 @@ function buildBangs(p, ball) {
     return { surface, outline: outlineBuilder.geometry() };
   };
 
-  // Пряди: общие сегменты (склейка при нулевой щели), своя ширина и форма среза
-  const strands = bangsSegments(p).map(seg => buildStrand(
+  // Пряди: общие сегменты; своя ширина, форма и сужение к центру
+  const segs = bangsSegments(p);
+  const taperMode = segs.length > 1 ? 1 : 0;   // без пробора — прежнее поведение (совместимость)
+  const strands = segs.map(seg => buildStrand(
     seg.s0, seg.s1, seg.pullL, seg.pullR, seg.partL, seg.partR, seg.depthL, seg.depthR,
     1 + widthSplit * seg.sign,
-    shapeOf(slotOf(seg))
+    shapeOf(slotOf(seg)),
+    taperMode
   ));
 
   // Склеиваем все пряди в одну геометрию
