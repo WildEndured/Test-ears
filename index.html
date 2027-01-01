@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v8.5 (Диагональ скольжением по голове)</title>
+<title>Голова + чёлка v9.1 (Двойной пробор)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -75,6 +75,11 @@
   .preset-name { width: 100%; padding: 7px 10px; border-radius: 8px; border: var(--edge-w) solid var(--edge);
                  background: var(--surface); font-size: 12px; margin-bottom: 8px; }
   .preset-name:focus { outline: none; border-color: var(--accent); }
+
+  /* Чекбокс двойного пробора */
+  .checkbox { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;
+              margin: 0 0 10px; cursor: pointer; user-select: none; }
+  .checkbox input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
@@ -147,11 +152,22 @@
     <div class="slider"><label for="hair_tip_v_depth">Глубина V (центр)</label><output id="hair_tip_v_depth-val"></output><input type="range" id="hair_tip_v_depth" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_diag">Диагональ чёлки</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
 
+    <h3>Пробор</h3>
+    <label class="checkbox"><input type="checkbox" id="hair_part_two"> Двойной пробор</label>
+    <div class="slider"><label for="hair_part">Положение пробора 1</label><output id="hair_part-val"></output><input type="range" id="hair_part" min="0" max="1" step="0.01"></div>
+    <div class="slider"><label for="hair_part_gap">Ширина щели 1</label><output id="hair_part_gap-val"></output><input type="range" id="hair_part_gap" min="0" max="0.25" step="0.005"></div>
+    <div class="slider"><label for="hair_part_depth">Глубина прореза 1</label><output id="hair_part_depth-val"></output><input type="range" id="hair_part_depth" min="0" max="1" step="0.01"></div>
+    <div class="slider" id="part2-row" hidden><label for="hair_part2">Положение пробора 2</label><output id="hair_part2-val"></output><input type="range" id="hair_part2" min="0" max="1" step="0.01"></div>
+    <div class="slider" id="part2-gap-row" hidden><label for="hair_part_gap2">Ширина щели 2</label><output id="hair_part_gap2-val"></output><input type="range" id="hair_part_gap2" min="0" max="0.25" step="0.005"></div>
+    <div class="slider" id="part2-depth-row" hidden><label for="hair_part_depth2">Глубина прореза 2</label><output id="hair_part_depth2-val"></output><input type="range" id="hair_part_depth2" min="0" max="1" step="0.01"></div>
+
     <p class="hint">
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
       «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
-      Коллизия мягкая: при сильных искажениях чёлка не пробивает голову и не деформируется.
+      «Пробор»: 0.5 — по центру, 0.3 — левее, 0.7 — правее. Ширина 0 — без пробора.<br>
+      «Глубина прореза»: 1 — щель на всю длину, 0 — щель закрывается к срезу.<br>
+      «Двойной пробор»: три пряди и две щели, у каждой свои ширина и глубина. Проборы можно ставить в любом порядке; если они совпадут, центральная прядь исчезает.
     </p>
   </aside>
 </div>
@@ -331,11 +347,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v8.5 (ДИАГОНАЛЬ: СКОЛЬЖЕНИЕ КОНЦА ПО ОБОЛОЧКЕ)
- *    Никакой экстраполяции Безье: для каждой колонки свои
- *    контрольные точки c2(s), c3(s), повёрнутые на угол dPhi(s)
- *    вокруг центра головы. Кривая всегда остаётся в t∈[0,1],
- *    конец пряди скользит по той же оболочке, облегая голову.
+ * 3. ЧЁЛКА — v9.1 (одинарный/двойной пробор, 2–3 пряди)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -346,6 +358,12 @@ function buildBangs(p, ball) {
   const tipCurve = Math.max(-0.5, Math.min(0.5, p.hair_tip_curve));
   const tipVDepth = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
   const diag = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
+  const part = Math.max(0, Math.min(1, p.hair_part ?? 0.5));
+  const partGap = Math.max(0, Math.min(0.25, p.hair_part_gap ?? 0));
+  const partDepth = Math.max(0, Math.min(1, p.hair_part_depth ?? 1));
+  const part2 = Math.max(0, Math.min(1, p.hair_part2 ?? 0.7));
+  const partGap2 = Math.max(0, Math.min(0.25, p.hair_part_gap2 ?? 0.05));
+  const partDepth2 = Math.max(0, Math.min(1, p.hair_part_depth2 ?? 1));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -355,152 +373,217 @@ function buildBangs(p, ball) {
   const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
   const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
 
-// Полярные координаты контрольных точек в плоскости (y,z)
-const R2 = Math.hypot(c2.y, c2.z), phi2 = Math.atan2(-c2.y, c2.z);
-const R3 = Math.hypot(c3.y, c3.z), phi3 = Math.atan2(-c3.y, c3.z);
-const DIAG_PHI = 0.55;
-const diagSign = diag >= 0 ? 1 : -1;
-const dPhiMax = Math.abs(diag) * DIAG_PHI;
-const TIP_START = 0.5;   // с какой доли длины включается диагональ (0.5 = вторая половина, 0.85 = только кончик)
+  const DIAG_PHI = 0.55;
+  const diagSign = diag >= 0 ? 1 : -1;
+  const dPhiMax = Math.abs(diag) * DIAG_PHI;
+  const TIP_START = 0.5;
 
-const widthProfile = (t) => {
-  const s = Math.sin(Math.PI * t);
-  const base = Math.pow(Math.max(0, s), 0.85);
-  return (1 - tipShape) * base + tipShape * t * tipWidth;
-};
-
-// === МЯГКАЯ КОЛЛИЗИЯ ===
-const COLLIDE_MARGIN = 1.012;
-const COLLIDE_MIN_NR = 0.55;
-const softCollide = (x, y, z) => {
-  const A = width, B = ball.sy(y), C = ball.sz(z);
-  let nr = Math.hypot(x / A, y / B, z / C);
-  if (nr < COLLIDE_MIN_NR) {
-    const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
-    x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
-  }
-  if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
-  const t = nr / COLLIDE_MARGIN;
-  const smooth = t * t * (3 - 2 * t);
-  const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
-  const k = target / Math.max(nr, 1e-6);
-  return [x * k, y * k, z * k, true];
-};
-
-const NS = 48, NT = 32, stride = NT + 1;
-const grid = [], touched = [];
-for (let i = 0; i <= NS; i++) {
-  const s = (i/NS)*2 - 1;
-  const f = (diagSign * s + 1) * 0.5;   // 0 на фиксированном краю, 1 на подвижном
-  const row = [], trow = [];
-
-  for (let j = 0; j <= NT; j++) {
-    const t = j/NT, u = 1-t;
-    const w0=u*u*u, w1=3*u*u*t, w2=3*u*t*t, w3=t*t*t;
-
-    // 1) Базовая кривая Безье по НЕИЗМЕННЫМ c0,c1,c2,c3
-    let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
-    let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-
-    // 2) Диагональ: поворачиваем ТОЛЬКО эту точку, с весом, который
-    //    равен 0 в середине и 1 у кончика (кубическое включение).
-    const tipW = Math.pow(Math.max(0, (t - TIP_START) / (1 - TIP_START)), 3);
-    if (tipW > 0) {
-      const dPhi = diagSign * dPhiMax * f * tipW;
-      const R = Math.hypot(yc, zc);
-      const phi = Math.atan2(-yc, zc) + dPhi;
-      yc = -R * Math.sin(phi);
-      zc =  R * Math.cos(phi);
-    }
-
-    // 3) Защита от проваливания в сферу по (y,z) — оставляем как было
-    if (t > 0.01) {
-      const minR = 1.015, rsq = yc*yc + zc*zc;
-      if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
-    }
-
-    // 4) Ширина/угол по дуге
-    const prof = widthProfile(t);
-    const theta = s * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
-    const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
-
-    // 5) Изгиб и V (как было)
-    const smoothEdge = 1 - s * s;
-    const vEdge = 1 - Math.abs(s);
-    const tipOnly = t * t * (3 - 2 * t);
-    let zu = zc
-      - tipCurve  * smoothEdge * tipOnly
-      - tipVDepth * vEdge      * tipOnly;
-
-    // 6) Мягкая коллизия
-    const [cx, cy, cz, was] = softCollide(xu, yu, zu);
-    row.push([cx, cy, cz]);
-    trow.push(was ? 1 : 0);
-  }
-  grid.push(row); touched.push(trow);
-}
-
-  // === СГЛАЖИВАНИЕ ПО ВСЕЙ СЕТКЕ (ровный контур без заломов) ===
-  const SMOOTH_ITERS = 2;
-  for (let it = 0; it < SMOOTH_ITERS; it++) {
-    const next = grid.map(r => r.map(v => v.slice()));
-    for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
-      const lam = touched[i][j] ? 0.25 : 0.12;
-      const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], u = grid[i][j-1], d = grid[i][j+1];
-      for (let k = 0; k < 3; k++) {
-        const avg = (l[k]+r[k]+u[k]+d[k]) * 0.25;
-        next[i][j][k] = c[k] + lam * (avg - c[k]);
-      }
-      const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
-      next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
-    }
-    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-      grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
-    }
-  }
-
-  // === Сборка BufferGeometry ===
-  const pos = [], idx = [];
-  for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
-    const pp = grid[i][j];
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    pos.push(wx, wz, -wy);
-  }
-  for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
-    const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
-    idx.push(a,b,d, b,c,d);
-  }
-  const surface = new THREE.BufferGeometry();
-  surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  surface.setIndex(idx); surface.computeVertexNormals();
-
-  const nAttr = surface.getAttribute('normal');
-  const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
-  const tangentBot = tipShape > 0.5 ? new THREE.Vector3(0, -0.7, 0.7).normalize() : new THREE.Vector3(0, -1, 0).normalize();
-  for (let i = 0; i <= NS; i++) {
-    for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
-      const k = i*stride+j, nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
-      if (nx*nx+ny*ny+nz*nz < 1e-8) nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
-    }
-  }
-  nAttr.needsUpdate = true;
-
-  // === Контур для обводки ===
-  const loop = [];
-  const pushPt = (pp) => {
-    const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
-    const out = [wx, wy, wz];
-    if (!loop.length || Math.hypot(out[0]-loop[loop.length-1][0], out[1]-loop[loop.length-1][1], out[2]-loop[loop.length-1][2]) > 1e-5) loop.push(out);
+  const widthProfile = (t) => {
+    const s = Math.sin(Math.PI * t);
+    const base = Math.pow(Math.max(0, s), 0.85);
+    return (1 - tipShape) * base + tipShape * t * tipWidth;
   };
-  for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
-  for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
-  for (let j = NT-1; j >= 1; j--) pushPt(grid[NS][j]);
-  for (let i = NS-1; i >= 1; i--) pushPt(grid[i][0]);
-  if (loop.length > 1 && Math.hypot(loop[0][0]-loop[loop.length-1][0], loop[0][1]-loop[loop.length-1][1], loop[0][2]-loop[loop.length-1][2]) < 1e-5) loop.pop();
 
-  const outlineBuilder = new GeoBuilder();
-  addTube(outlineBuilder, loop.map(v3), true, 0.016);
-  return { surface, outline: outlineBuilder.geometry() };
+  // === МЯГКАЯ КОЛЛИЗИЯ ===
+  const COLLIDE_MARGIN = 1.012;
+  const COLLIDE_MIN_NR = 0.55;
+  const softCollide = (x, y, z) => {
+    const A = width, B = ball.sy(y), C = ball.sz(z);
+    let nr = Math.hypot(x / A, y / B, z / C);
+    if (nr < COLLIDE_MIN_NR) {
+      const k0 = COLLIDE_MIN_NR / Math.max(nr, 1e-6);
+      x *= k0; y *= k0; z *= k0; nr = COLLIDE_MIN_NR;
+    }
+    if (nr >= COLLIDE_MARGIN) return [x, y, z, false];
+    const t = nr / COLLIDE_MARGIN;
+    const smooth = t * t * (3 - 2 * t);
+    const target = COLLIDE_MARGIN * (0.55 + 0.45 * smooth);
+    const k = target / Math.max(nr, 1e-6);
+    return [x * k, y * k, z * k, true];
+  };
+
+  // === Сборка одной пряди ===
+  // sStart/sEnd — границы пряди в глобальных s; pullLeft/pullRight — какие края внутренние;
+  // sPartLeft/sPartRight — к каким проборам они тянутся; depthLeft/depthRight — глубина соответствующей щели
+  const NS = 48, NT = 32;
+  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight) => {
+    const grid = [], touched = [];
+    for (let i = 0; i <= NS; i++) {
+      const u = i / NS;
+      const sLocal = u * 2 - 1;
+      const f = (diagSign * sLocal + 1) * 0.5;
+      const row = [], trow = [];
+
+      for (let j = 0; j <= NT; j++) {
+        const t = j/NT, uu = 1-t;
+        const w0=uu*uu*uu, w1=3*uu*uu*t, w2=3*uu*t*t, w3=t*t*t;
+        const tipOnly = t * t * (3 - 2 * t);
+
+        // Внутренние края тянутся к своим проборам; depth: 1 — щель раскрыта к срезу, 0 — закрыта
+        const sL = pullLeft  ? sStart + (sPartLeft  - sStart) * (1 - depthLeft  * tipOnly) : sStart;
+        const sR = pullRight ? sEnd   + (sPartRight - sEnd)   * (1 - depthRight * tipOnly) : sEnd;
+        const sGlobal = sL + (sR - sL) * u;
+
+        let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
+        let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
+
+        const tipW = Math.pow(Math.max(0, (t - TIP_START) / (1 - TIP_START)), 3);
+        if (tipW > 0) {
+          const dPhi = diagSign * dPhiMax * f * tipW;
+          const R = Math.hypot(yc, zc);
+          const phi = Math.atan2(-yc, zc) + dPhi;
+          yc = -R * Math.sin(phi);
+          zc =  R * Math.cos(phi);
+        }
+
+        if (t > 0.01) {
+          const minR = 1.015, rsq = yc*yc + zc*zc;
+          if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
+        }
+
+        const prof = widthProfile(t);
+        const theta = sGlobal * (arc * prof + spread * Math.pow(Math.sin(Math.PI * t), 1.5));
+        const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
+
+        const smoothEdge = 1 - sLocal * sLocal;
+        const vEdge = 1 - Math.abs(sLocal);
+        let zu = zc
+          - tipCurve  * smoothEdge * tipOnly
+          - tipVDepth * vEdge      * tipOnly;
+
+        const [cx, cy, cz, was] = softCollide(xu, yu, zu);
+        row.push([cx, cy, cz]);
+        trow.push(was ? 1 : 0);
+      }
+      grid.push(row); touched.push(trow);
+    }
+
+    // Сглаживание
+    const SMOOTH_ITERS = 2;
+    for (let it = 0; it < SMOOTH_ITERS; it++) {
+      const next = grid.map(r => r.map(v => v.slice()));
+      for (let i = 1; i < NS; i++) for (let j = 1; j < NT; j++) {
+        const lam = touched[i][j] ? 0.25 : 0.12;
+        const c = grid[i][j], l = grid[i-1][j], r = grid[i+1][j], uu2 = grid[i][j-1], d = grid[i][j+1];
+        for (let k = 0; k < 3; k++) {
+          const avg = (l[k]+r[k]+uu2[k]+d[k]) * 0.25;
+          next[i][j][k] = c[k] + lam * (avg - c[k]);
+        }
+        const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
+        next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
+      }
+      for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
+        grid[i][j][0] = next[i][j][0]; grid[i][j][1] = next[i][j][1]; grid[i][j][2] = next[i][j][2];
+      }
+    }
+
+    // BufferGeometry
+    const stride = NT + 1;
+    const pos = [], idx = [];
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
+      const pp = grid[i][j];
+      const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
+      pos.push(wx, wz, -wy);
+    }
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NT; j++) {
+      const a=i*stride+j, b=(i+1)*stride+j, c=(i+1)*stride+j+1, d=i*stride+j+1;
+      idx.push(a,b,d, b,c,d);
+    }
+    const surface = new THREE.BufferGeometry();
+    surface.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    surface.setIndex(idx); surface.computeVertexNormals();
+
+    const nAttr = surface.getAttribute('normal');
+    const tangentTop = new THREE.Vector3(0, 1, 0).normalize();
+    const tangentBot = tipShape > 0.5 ? new THREE.Vector3(0, -0.7, 0.7).normalize() : new THREE.Vector3(0, -1, 0).normalize();
+    for (let i = 0; i <= NS; i++) {
+      for (const [j, tgt] of [[0, tangentTop], [NT, tangentBot]]) {
+        const k = i*stride+j, nx = nAttr.getX(k), ny = nAttr.getY(k), nz = nAttr.getZ(k);
+        if (nx*nx+ny*ny+nz*nz < 1e-8) nAttr.setXYZ(k, tgt.x, tgt.y, tgt.z);
+      }
+    }
+    nAttr.needsUpdate = true;
+
+    // Контур для обводки
+    const loop = [];
+    const pushPt = (pp) => {
+      const wx = width * pp[0], wy = ball.sy(pp[1]) * pp[1], wz = ball.sz(pp[2]) * pp[2];
+      const out = [wx, wy, wz];
+      if (!loop.length || Math.hypot(out[0]-loop[loop.length-1][0], out[1]-loop[loop.length-1][1], out[2]-loop[loop.length-1][2]) > 1e-5) loop.push(out);
+    };
+    for (let j = 0; j <= NT; j++) pushPt(grid[0][j]);
+    for (let i = 1; i <= NS; i++) pushPt(grid[i][NT]);
+    for (let j = NT-1; j >= 1; j--) pushPt(grid[NS][j]);
+    for (let i = NS-1; i >= 1; i--) pushPt(grid[i][0]);
+    if (loop.length > 1 && Math.hypot(loop[0][0]-loop[loop.length-1][0], loop[0][1]-loop[loop.length-1][1], loop[0][2]-loop[loop.length-1][2]) < 1e-5) loop.pop();
+    const outlineBuilder = new GeoBuilder();
+    addTube(outlineBuilder, loop.map(v3), true, 0.016);
+
+    return { surface, outline: outlineBuilder.geometry() };
+  };
+
+  // === Пряди: 2 при одинарном проборе, 3 при двойном ===
+  const sPart1 = part * 2 - 1;
+  const sPart2 = part2 * 2 - 1;
+  const gap1 = partGap, gap2 = partGap2;
+  const two = !!p.hair_part_two;
+
+  const strands = [];
+  const addStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight) => {
+    if (sEnd - sStart > 1e-4) {
+      strands.push(buildStrand(sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight));
+    }
+  };
+
+  if (!two) {
+    // Одинарный пробор: две пряди (поведение v9.0 сохранено)
+    addStrand(-1, sPart1 - gap1, false, true,  sPart1, sPart1, partDepth, partDepth);
+    addStrand(sPart1 + gap1, 1,  true,  false, sPart1, sPart1, partDepth, partDepth);
+  } else {
+    // Двойной пробор: три пряди, щели упорядочены по s
+    const a = Math.min(sPart1, sPart2), b = Math.max(sPart1, sPart2);
+    const gapA   = (a === sPart1) ? gap1 : gap2;
+    const gapB   = (b === sPart1) ? gap1 : gap2;
+    const depthA = (a === sPart1) ? partDepth : partDepth2;
+    const depthB = (b === sPart1) ? partDepth : partDepth2;
+    addStrand(-1, a - gapA,       false, true,  a, a, depthA, depthA); // левая
+    addStrand(a + gapA, b - gapB, true,  true,  a, b, depthA, depthB); // центральная: два внутренних края
+    addStrand(b + gapB, 1,        true,  false, b, b, depthB, depthB); // правая
+  }
+  // Все пряди выродились — одна цельная чёлка без пробора
+  if (!strands.length) strands.push(buildStrand(-1, 1, false, false, 0, 0, 0, 0));
+
+  // Склеиваем все пряди в одну геометрию
+  const mergeAll = (geos) => {
+    let totalPos = 0, totalIdx = 0;
+    for (const g of geos) {
+      totalPos += g.getAttribute('position').array.length;
+      totalIdx += g.getIndex().array.length;
+    }
+    const pos = new Float32Array(totalPos);
+    const nor = new Float32Array(totalPos);
+    const idx = new Uint32Array(totalIdx);
+    let pOff = 0, iOff = 0, vOff = 0;
+    for (const g of geos) {
+      const pA = g.getAttribute('position').array;
+      const nA = g.getAttribute('normal').array;
+      const iA = g.getIndex().array;
+      pos.set(pA, pOff); nor.set(nA, pOff);
+      for (let i = 0; i < iA.length; i++) idx[iOff + i] = iA[i] + vOff;
+      pOff += pA.length; iOff += iA.length; vOff += pA.length / 3;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere();
+    return g;
+  };
+
+  return {
+    surface: mergeAll(strands.map(s => s.surface)),
+    outline: mergeAll(strands.map(s => s.outline)),
+  };
 }
 
 function buildAll(p, line, ball = makeBall(p)) {
@@ -604,7 +687,9 @@ new ResizeObserver(resize).observe(glHost);
  * ============================================================ */
 const HAIR_KEYS = [
   'hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
-  'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag'
+  'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag',
+  'hair_part','hair_part_gap','hair_part_depth',
+  'hair_part_two','hair_part2','hair_part_gap2','hair_part_depth2'
 ];
 const HEAD_KEYS = ['forehead','eye'];
 
@@ -613,7 +698,10 @@ const state = {
   hair_length: 0.7, hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
   hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_curve: 0,
   hair_tip_v_depth: 0, hair_diag: 0,
+  hair_part: 0.5, hair_part_gap: 0, hair_part_depth: 1,
+  hair_part_two: 0, hair_part2: 0.7, hair_part_gap2: 0.05, hair_part_depth2: 1,
 };
+const DEFAULT_STATE = { ...state };
 
 /* --- Дебаунс пересборки геометрии --- */
 let rebuildPending = false;
@@ -637,7 +725,24 @@ function bindSlider(id, key, fmt) {
   sync();
   sliderSyncs[key] = sync;
 }
-[...HEAD_KEYS, ...HAIR_KEYS].forEach(k => bindSlider(k, k, v => v.toFixed(2)));
+[...HEAD_KEYS, ...HAIR_KEYS].filter(k => k !== 'hair_part_two').forEach(k => bindSlider(k, k, v => v.toFixed(2)));
+
+/* --- Двойной пробор: чекбокс + видимость полей второй щели --- */
+const partTwoEl = document.getElementById('hair_part_two');
+function updatePart2Visibility() {
+  const on = !!state.hair_part_two;
+  document.getElementById('part2-row').hidden = !on;
+  document.getElementById('part2-gap-row').hidden = !on;
+  document.getElementById('part2-depth-row').hidden = !on;
+}
+const syncPartTwo = () => { partTwoEl.checked = !!state.hair_part_two; updatePart2Visibility(); };
+partTwoEl.addEventListener('change', () => {
+  state.hair_part_two = partTwoEl.checked ? 1 : 0;
+  updatePart2Visibility();
+  rebuild();
+});
+syncPartTwo();
+sliderSyncs.hair_part_two = syncPartTwo;
 
 /* ============================================================
  * 8. ЖЕСТЫ
@@ -1023,12 +1128,18 @@ let selectedPresetId = null;
 const makePresetId = () => 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 
 const BUILTIN_PRESETS = [
-  { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0 } },
-  { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0 } },
-  { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0 } },
-  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: 0.5 } },
-  { name: 'Диагональная чёлка (лев.)',  params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: -0.5 } },
+  { name: 'Прямая чёлка',    params: { hair_tip_curve: 0,     hair_tip_v_depth: 0,    hair_diag: 0, hair_part_gap: 0 } },
+  { name: 'Изогнутая чёлка', params: { hair_tip_curve: -0.10, hair_tip_v_depth: 0,    hair_diag: 0, hair_part_gap: 0 } },
+  { name: 'V-чёлка',         params: { hair_tip_curve: 0,     hair_tip_v_depth: 0.22, hair_diag: 0, hair_part_gap: 0 } },
+  { name: 'Диагональная чёлка (прав.)', params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: 0.5, hair_part_gap: 0 } },
+  { name: 'Диагональная чёлка (лев.)',  params: { hair_tip_curve: 0, hair_tip_v_depth: 0, hair_diag: -0.5, hair_part_gap: 0 } },
+  { name: 'Пробор по центру', params: { hair_part: 0.5, hair_part_gap: 0.05, hair_part_depth: 1 } },
+  { name: 'Пробор набок',     params: { hair_part: 0.3, hair_part_gap: 0.06, hair_part_depth: 1 } },
+  { name: 'Пробор с зачёсом', params: { hair_part: 0.5, hair_part_gap: 0.06, hair_part_depth: 0.4 } },
+  { name: 'Двойной пробор',         params: { hair_part_two: 1, hair_part: 0.3,  hair_part_gap: 0.05, hair_part_depth: 1, hair_part2: 0.7,  hair_part_gap2: 0.05, hair_part_depth2: 1 } },
+  { name: 'Двойной пробор широкий', params: { hair_part_two: 1, hair_part: 0.25, hair_part_gap: 0.08, hair_part_depth: 1, hair_part2: 0.75, hair_part_gap2: 0.08, hair_part_depth2: 1 } },
 ];
+const DOUBLE_SEED_FLAG = 'hair-presets-double-part-v1';
 
 async function loadPresetsDB() {
   try {
@@ -1083,7 +1194,8 @@ function getHairParams() {
 function applyPreset(p) {
   if (!p?.params) return;
   for (const k of HAIR_KEYS) {
-    if (Number.isFinite(p.params[k])) state[k] = p.params[k];
+    // Старые пресеты без новых ключей получают дефолты (двойной пробор выключается)
+    state[k] = Number.isFinite(p.params[k]) ? p.params[k] : DEFAULT_STATE[k];
   }
   HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
   rebuild();
@@ -1095,21 +1207,36 @@ async function persistPresets() {
 }
 
 async function ensureBuiltinPresets() {
-  if (presets.length) return;
   const base = getHairParams();
-  presets = BUILTIN_PRESETS.map((bp, i) => ({
-    id: 'builtin_' + i,
-    name: bp.name,
-    params: { ...base, ...bp.params },
-  }));
-  // Первый запуск: гарантируем прямую чёлку по умолчанию
-  const straight = presets[0];
-  for (const k of HAIR_KEYS) {
-    if (Number.isFinite(straight.params[k])) state[k] = straight.params[k];
+  if (!presets.length) {
+    presets = BUILTIN_PRESETS.map((bp, i) => ({
+      id: 'builtin_' + i,
+      name: bp.name,
+      params: { ...base, hair_part_two: 0, ...bp.params },
+    }));
+    const straight = presets[0];
+    for (const k of HAIR_KEYS) {
+      state[k] = Number.isFinite(straight.params[k]) ? straight.params[k] : DEFAULT_STATE[k];
+    }
+    HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
+    rebuild();
+    await persistPresets();
+    try { localStorage.setItem(DOUBLE_SEED_FLAG, '1'); } catch {}
+    return;
   }
-  HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
-  rebuild();
-  await persistPresets();
+  // Существующая база: один раз доливаем новые встроенные пресеты двойного пробора
+  try {
+    if (localStorage.getItem(DOUBLE_SEED_FLAG)) return;
+    let added = false;
+    BUILTIN_PRESETS.forEach((bp, i) => {
+      if (bp.params.hair_part_two === 1 && !presets.some(p => p.name === bp.name)) {
+        presets.push({ id: 'builtin_' + i, name: bp.name, params: { ...base, hair_part_two: 0, ...bp.params } });
+        added = true;
+      }
+    });
+    if (added) await persistPresets();
+    localStorage.setItem(DOUBLE_SEED_FLAG, '1');
+  } catch {}
 }
 
 presetSaveBtn.addEventListener('click', async () => {
