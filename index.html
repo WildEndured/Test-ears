@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.1 (Двойной пробор)</title>
+<title>Голова + чёлка v9.2 (Склейка + ширина по прядям)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -148,6 +148,7 @@
     <div class="slider"><label for="hair_lift">Подъём P₁ над P₀</label><output id="hair_lift-val"></output><input type="range" id="hair_lift" min="0" max="0.4" step="0.01"></div>
     <div class="slider"><label for="hair_tip_shape">Форма среза</label><output id="hair_tip_shape-val"></output><input type="range" id="hair_tip_shape" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_width">Ширина среза</label><output id="hair_tip_width-val"></output><input type="range" id="hair_tip_width" min="0.3" max="2.0" step="0.01"></div>
+    <div class="slider"><label for="hair_tip_width_split">Разброс ширины среза</label><output id="hair_tip_width_split-val"></output><input type="range" id="hair_tip_width_split" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_tip_curve">Изгиб линии среза</label><output id="hair_tip_curve-val"></output><input type="range" id="hair_tip_curve" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_tip_v_depth">Глубина V (центр)</label><output id="hair_tip_v_depth-val"></output><input type="range" id="hair_tip_v_depth" min="-0.5" max="0.5" step="0.01"></div>
     <div class="slider"><label for="hair_diag">Диагональ чёлки</label><output id="hair_diag-val"></output><input type="range" id="hair_diag" min="-1" max="1" step="0.01"></div>
@@ -165,9 +166,10 @@
       «Изгиб»: плавная дуга, центр смещается (&lt;0 — к лицу).<br>
       «Глубина V»: центр среза смещается, края на месте. 0 — без V.<br>
       «Диагональ»: &gt;0 — правый край скользит вниз вдоль головы, &lt;0 — левый.<br>
-      «Пробор»: 0.5 — по центру, 0.3 — левее, 0.7 — правее. Ширина 0 — без пробора.<br>
+      «Разброс ширины»: левая прядь ×(1−k), центральная ×1, правая ×(1+k). У сплошной чёлки игнорируется.<br>
+      «Пробор»: 0.5 — по центру, 0.3 — левее, 0.7 — правее. Ширина 0 — пробор выключен, чёлка сплошная, без шва и лишней линии.<br>
       «Глубина прореза»: 1 — щель на всю длину, 0 — щель закрывается к срезу.<br>
-      «Двойной пробор»: три пряди и две щели, у каждой свои ширина и глубина. Проборы можно ставить в любом порядке; если они совпадут, центральная прядь исчезает.
+      «Двойной пробор»: три пряди и две щели, у каждой свои ширина и глубина. Нулевая щель склеивает соседние пряди в одну; если оба пробора совпали, центральная прядь исчезает.
     </p>
   </aside>
 </div>
@@ -347,7 +349,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.1 (одинарный/двойной пробор, 2–3 пряди)
+ * 3. ЧЁЛКА — v9.2 (склейка при gap=0, ширина среза по прядям)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -364,6 +366,7 @@ function buildBangs(p, ball) {
   const part2 = Math.max(0, Math.min(1, p.hair_part2 ?? 0.7));
   const partGap2 = Math.max(0, Math.min(0.25, p.hair_part_gap2 ?? 0.05));
   const partDepth2 = Math.max(0, Math.min(1, p.hair_part_depth2 ?? 1));
+  const widthSplit = Math.max(0, Math.min(1, p.hair_tip_width_split ?? 0));
 
   const z3 = Math.max(-0.6, 1 - p.hair_length);
   const z2 = 1 - (1 - z3) * 0.45;
@@ -377,12 +380,6 @@ function buildBangs(p, ball) {
   const diagSign = diag >= 0 ? 1 : -1;
   const dPhiMax = Math.abs(diag) * DIAG_PHI;
   const TIP_START = 0.5;
-
-  const widthProfile = (t) => {
-    const s = Math.sin(Math.PI * t);
-    const base = Math.pow(Math.max(0, s), 0.85);
-    return (1 - tipShape) * base + tipShape * t * tipWidth;
-  };
 
   // === МЯГКАЯ КОЛЛИЗИЯ ===
   const COLLIDE_MARGIN = 1.012;
@@ -404,9 +401,16 @@ function buildBangs(p, ball) {
 
   // === Сборка одной пряди ===
   // sStart/sEnd — границы пряди в глобальных s; pullLeft/pullRight — какие края внутренние;
-  // sPartLeft/sPartRight — к каким проборам они тянутся; depthLeft/depthRight — глубина соответствующей щели
+  // sPartLeft/sPartRight — к каким проборам они тянутся; depthLeft/depthRight — глубина соответствующей щели;
+  // tipWidthMul — индивидуальный множитель ширины среза пряди
   const NS = 48, NT = 32;
-  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight) => {
+  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul = 1) => {
+    // Ширина среза — своя у каждой пряди
+    const widthProfile = (t) => {
+      const s = Math.sin(Math.PI * t);
+      const base = Math.pow(Math.max(0, s), 0.85);
+      return (1 - tipShape) * base + tipShape * t * tipWidth * tipWidthMul;
+    };
     const grid = [], touched = [];
     for (let i = 0; i <= NS; i++) {
       const u = i / NS;
@@ -522,36 +526,59 @@ function buildBangs(p, ball) {
     return { surface, outline: outlineBuilder.geometry() };
   };
 
-  // === Пряди: 2 при одинарном проборе, 3 при двойном ===
+  // === Сегменты прядей: склейка при нулевой щели + свой множитель ширины среза ===
   const sPart1 = part * 2 - 1;
   const sPart2 = part2 * 2 - 1;
   const gap1 = partGap, gap2 = partGap2;
   const two = !!p.hair_part_two;
+  const fullStrip = () => ({ s0: -1, s1: 1, sign: 0, pullL: false, pullR: false, partL: 0, partR: 0, depthL: 0, depthR: 0 });
 
-  const strands = [];
-  const addStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight) => {
-    if (sEnd - sStart > 1e-4) {
-      strands.push(buildStrand(sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight));
-    }
-  };
-
+  let segs;
   if (!two) {
-    // Одинарный пробор: две пряди (поведение v9.0 сохранено)
-    addStrand(-1, sPart1 - gap1, false, true,  sPart1, sPart1, partDepth, partDepth);
-    addStrand(sPart1 + gap1, 1,  true,  false, sPart1, sPart1, partDepth, partDepth);
+    if (gap1 <= 0) {
+      // Пробор выключен: одна сплошная полоса — без стыков и двойного контура
+      segs = [fullStrip()];
+    } else {
+      segs = [
+        { s0: -1,            s1: sPart1 - gap1, sign: -1, pullL: false, pullR: true,  partL: sPart1, partR: sPart1, depthL: partDepth, depthR: partDepth },
+        { s0: sPart1 + gap1, s1: 1,             sign: +1, pullL: true,  pullR: false, partL: sPart1, partR: sPart1, depthL: partDepth, depthR: partDepth },
+      ];
+    }
   } else {
-    // Двойной пробор: три пряди, щели упорядочены по s
     const a = Math.min(sPart1, sPart2), b = Math.max(sPart1, sPart2);
     const gapA   = (a === sPart1) ? gap1 : gap2;
     const gapB   = (b === sPart1) ? gap1 : gap2;
     const depthA = (a === sPart1) ? partDepth : partDepth2;
     const depthB = (b === sPart1) ? partDepth : partDepth2;
-    addStrand(-1, a - gapA,       false, true,  a, a, depthA, depthA); // левая
-    addStrand(a + gapA, b - gapB, true,  true,  a, b, depthA, depthB); // центральная: два внутренних края
-    addStrand(b + gapB, 1,        true,  false, b, b, depthB, depthB); // правая
+    const raw = [
+      { s0: -1,       s1: a - gapA, sign: -1, pullL: false,    pullR: gapA > 0, partL: a, partR: a, depthL: depthA, depthR: depthA },
+      { s0: a + gapA, s1: b - gapB, sign:  0, pullL: gapA > 0, pullR: gapB > 0, partL: a, partR: b, depthL: depthA, depthR: depthB },
+      { s0: b + gapB, s1: 1,        sign: +1, pullL: gapB > 0, pullR: false,    partL: b, partR: b, depthL: depthB, depthR: depthB },
+    ];
+    // Склейка соседних сегментов через нулевую щель: один периметр, без шва
+    segs = [];
+    for (const seg of raw) {
+      const prev = segs[segs.length - 1];
+      if (prev && Math.abs(prev.s1 - seg.s0) < 1e-9) {
+        prev.s1 = seg.s1;
+        prev.sign = 0;              // слитая прядь — без сдвига ширины
+        prev.pullR = seg.pullR;
+        prev.partR = seg.partR;
+        prev.depthR = seg.depthR;
+      } else {
+        segs.push({ ...seg });
+      }
+    }
   }
-  // Все пряди выродились — одна цельная чёлка без пробора
-  if (!strands.length) strands.push(buildStrand(-1, 1, false, false, 0, 0, 0, 0));
+  // Вырожденные сегменты не строим; если полоса одна — split игнорируется
+  segs = segs.filter(s => s.s1 - s.s0 > 1e-4);
+  if (!segs.length) segs = [fullStrip()];
+  if (segs.length === 1) segs[0].sign = 0;
+
+  const strands = segs.map(seg => buildStrand(
+    seg.s0, seg.s1, seg.pullL, seg.pullR, seg.partL, seg.partR, seg.depthL, seg.depthR,
+    1 + widthSplit * seg.sign
+  ));
 
   // Склеиваем все пряди в одну геометрию
   const mergeAll = (geos) => {
@@ -689,7 +716,8 @@ const HAIR_KEYS = [
   'hair_length','hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
   'hair_tip_shape','hair_tip_width','hair_tip_curve','hair_tip_v_depth','hair_diag',
   'hair_part','hair_part_gap','hair_part_depth',
-  'hair_part_two','hair_part2','hair_part_gap2','hair_part_depth2'
+  'hair_part_two','hair_part2','hair_part_gap2','hair_part_depth2',
+  'hair_tip_width_split'
 ];
 const HEAD_KEYS = ['forehead','eye'];
 
@@ -700,6 +728,7 @@ const state = {
   hair_tip_v_depth: 0, hair_diag: 0,
   hair_part: 0.5, hair_part_gap: 0, hair_part_depth: 1,
   hair_part_two: 0, hair_part2: 0.7, hair_part_gap2: 0.05, hair_part_depth2: 1,
+  hair_tip_width_split: 0,
 };
 const DEFAULT_STATE = { ...state };
 
@@ -1138,8 +1167,10 @@ const BUILTIN_PRESETS = [
   { name: 'Пробор с зачёсом', params: { hair_part: 0.5, hair_part_gap: 0.06, hair_part_depth: 0.4 } },
   { name: 'Двойной пробор',         params: { hair_part_two: 1, hair_part: 0.3,  hair_part_gap: 0.05, hair_part_depth: 1, hair_part2: 0.7,  hair_part_gap2: 0.05, hair_part_depth2: 1 } },
   { name: 'Двойной пробор широкий', params: { hair_part_two: 1, hair_part: 0.25, hair_part_gap: 0.08, hair_part_depth: 1, hair_part2: 0.75, hair_part_gap2: 0.08, hair_part_depth2: 1 } },
+  { name: 'Пробор с разной шириной', params: { hair_part: 0.5, hair_part_gap: 0.05, hair_part_depth: 1, hair_tip_width_split: 0.3 } },
 ];
 const DOUBLE_SEED_FLAG = 'hair-presets-double-part-v1';
+const WIDTH_SEED_FLAG = 'hair-presets-width-split-v1';
 
 async function loadPresetsDB() {
   try {
@@ -1194,7 +1225,7 @@ function getHairParams() {
 function applyPreset(p) {
   if (!p?.params) return;
   for (const k of HAIR_KEYS) {
-    // Старые пресеты без новых ключей получают дефолты (двойной пробор выключается)
+    // Старые пресеты без новых ключей получают дефолты (двойной пробор и split выключаются)
     state[k] = Number.isFinite(p.params[k]) ? p.params[k] : DEFAULT_STATE[k];
   }
   HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
@@ -1207,12 +1238,12 @@ async function persistPresets() {
 }
 
 async function ensureBuiltinPresets() {
-  const base = getHairParams();
+  const base = { ...getHairParams(), hair_part_two: 0, hair_tip_width_split: 0 };
   if (!presets.length) {
     presets = BUILTIN_PRESETS.map((bp, i) => ({
       id: 'builtin_' + i,
       name: bp.name,
-      params: { ...base, hair_part_two: 0, ...bp.params },
+      params: { ...base, ...bp.params },
     }));
     const straight = presets[0];
     for (const k of HAIR_KEYS) {
@@ -1221,22 +1252,26 @@ async function ensureBuiltinPresets() {
     HAIR_KEYS.forEach(k => sliderSyncs[k]?.());
     rebuild();
     await persistPresets();
-    try { localStorage.setItem(DOUBLE_SEED_FLAG, '1'); } catch {}
+    try { localStorage.setItem(DOUBLE_SEED_FLAG, '1'); localStorage.setItem(WIDTH_SEED_FLAG, '1'); } catch {}
     return;
   }
-  // Существующая база: один раз доливаем новые встроенные пресеты двойного пробора
-  try {
-    if (localStorage.getItem(DOUBLE_SEED_FLAG)) return;
-    let added = false;
-    BUILTIN_PRESETS.forEach((bp, i) => {
-      if (bp.params.hair_part_two === 1 && !presets.some(p => p.name === bp.name)) {
-        presets.push({ id: 'builtin_' + i, name: bp.name, params: { ...base, hair_part_two: 0, ...bp.params } });
-        added = true;
+  // Одноразовые доливки новых встроенных пресетов в существующую базу
+  const seed = async (flag, list) => {
+    try {
+      if (localStorage.getItem(flag)) return;
+      let added = false;
+      for (const bp of list) {
+        if (!presets.some(p => p.name === bp.name)) {
+          presets.push({ id: 'builtin_' + BUILTIN_PRESETS.indexOf(bp), name: bp.name, params: { ...base, ...bp.params } });
+          added = true;
+        }
       }
-    });
-    if (added) await persistPresets();
-    localStorage.setItem(DOUBLE_SEED_FLAG, '1');
-  } catch {}
+      if (added) await persistPresets();
+      localStorage.setItem(flag, '1');
+    } catch {}
+  };
+  await seed(DOUBLE_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_part_two === 1));
+  await seed(WIDTH_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_tip_width_split > 0));
 }
 
 presetSaveBtn.addEventListener('click', async () => {
