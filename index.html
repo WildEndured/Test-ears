@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.6 (Скрещенная чёлка - Patch B)</title>
+<title>Голова + чёлка v9.6 (Fix Cross Outline)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -393,7 +393,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.6 (PATCHED: Unified Cross Outline)
+ * 3. ЧЁЛКА — v9.6 (FIXED CROSS OUTLINE)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -454,7 +454,6 @@ function buildBangs(p, ball) {
   };
 
   // === Сборка одной пряди ===
-  // ИЗМЕНЕНИЕ 1: Добавлены crossW и noOutline
   const NS = 48, NT = 32;
   const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul, form, crossSign = 0, crossOverAmt = 0, isTop = false, crossW = 0, noOutline = false) => {
     const { tipShape, tipWidth, tipCurve, tipVDepth, diag, length } = form;
@@ -486,7 +485,7 @@ function buildBangs(p, ball) {
         const sR = pullRight ? sEnd   + (sPartRight - sEnd)   * (1 - depthRight * tipOnly) : sEnd;
         let sGlobal = sL + (sR - sL) * u;
 
-        // ИЗМЕНЕНИЕ 1: Скрещивание с клампингом
+        // Скрещивание: сдвиг + клампинг
         if (crossSign !== 0) {
           sGlobal += crossSign * crossW * cross * tipOnly;
           sGlobal = Math.max(-crossW, Math.min(crossW, sGlobal));
@@ -580,8 +579,10 @@ function buildBangs(p, ball) {
     }
     nAttr.needsUpdate = true;
 
-    // ИЗМЕНЕНИЕ 1: Пропуск обводки если noOutline
-    if (noOutline) return { surface, outline: null };
+    // Возврат без обводки (пустая геометрия) + grid для внешнего использования
+    if (noOutline) {
+      return { surface, outline: new THREE.BufferGeometry(), grid };
+    }
 
     const loop = [];
     const pushPt = (pp) => {
@@ -597,7 +598,7 @@ function buildBangs(p, ball) {
     const outlineBuilder = new GeoBuilder();
     addTube(outlineBuilder, loop.map(v3), true, 0.016);
 
-    return { surface, outline: outlineBuilder.geometry() };
+    return { surface, outline: outlineBuilder.geometry(), grid };
   };
 
   // === Сегменты прядей ===
@@ -679,8 +680,7 @@ function buildBangs(p, ball) {
     );
   });
 
-  // === Скрещенные пряди A и B ===
-  // ИЗМЕНЕНИЕ 3: Единый контур зоны вместо индивидуальных
+  // === Скрещенные пряди A и B (FIXED) ===
   const crossStrands = [];
   if (cross > 0.001) {
     const w = crossW;
@@ -697,70 +697,55 @@ function buildBangs(p, ball) {
     const aTop = crossOver > 0;
     const bTop = crossOver < 0;
 
-    // Передаем noOutline = true и crossW для клампинга
-    crossStrands.push(buildStrand(
+    const strandA = buildStrand(
       -w, 0, false, false, 0, 0, 0, 0, 1, mkForm(),
       +1, crossOver, aTop, w, true
-    ));
-    crossStrands.push(buildStrand(
+    );
+    const strandB = buildStrand(
       0, w, false, false, 0, 0, 0, 0, 1, mkForm(),
       -1, crossOver, bTop, w, true
-    ));
+    );
 
-    // === Единый внешний контур скрещенной зоны (вариант B) ===
-    const z3 = Math.max(-0.6, 1 - baseForm.length);
-    const z2 = 1 - (1 - z3) * 0.45;
-    const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
-    const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
-    const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
-    const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
-    const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
-
-    const zonePt = (sGlobal, t) => {
-      const tipOnly = t * t * (3 - 2 * t);
-      const uu = 1 - t;
-      const w0=uu*uu*uu, w1=3*uu*uu*t, w2=3*uu*t*t, w3=t*t*t;
-      let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
-      let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
-      if (t > 0.01) {
-        const minR = 1.015, rsq = yc*yc + zc*zc;
-        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
+    // Построение внешнего контура зоны по реальным сеткам A и B
+    const buildOutlineFromGrid = (gridA, gridB) => {
+      const NSs = gridA.length - 1;
+      const NTs = gridA[0].length - 1;
+      const toPt = (pp) => v3([width * pp[0], ball.sy(pp[1]) * pp[1], ball.sz(pp[2]) * pp[2]]);
+      const o = new GeoBuilder();
+      
+      // Левая боковая граница: i=0 у A, j: 0→NT
+      {
+        const pts = [];
+        for (let j = 0; j <= NTs; j++) pts.push(toPt(gridA[0][j]));
+        addTube(o, pts, false, 0.016);
       }
-      const base = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.85);
-      const spreadFactor = Math.pow(Math.sin(Math.PI * t), 1.5);
-      // Срез острый (как у A/B): при t=1 theta = sMid * arc (здесь sMid=0 для всей зоны, но формула общая)
-      // Для внешнего контура используем упрощенную развертку, соответствующую форме прядей
-      const theta = (sGlobal * arc * base + sGlobal * spread * spreadFactor)
-                  + sGlobal * arc * tipOnly * (1 - base);
-      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
-      const [cx, cy, cz] = softCollide(xu, yu, zc);
-      return v3([width * cx, ball.sy(cy) * cy, ball.sz(cz) * cz]);
+      // Правая боковая граница: i=NS у B, j: 0→NT
+      {
+        const pts = [];
+        for (let j = 0; j <= NTs; j++) pts.push(toPt(gridB[NSs][j]));
+        addTube(o, pts, false, 0.016);
+      }
+      // Нижняя граница: срез A (i: 0→NS), затем срез B (i: 0→NS)
+      {
+        const pts = [];
+        for (let i = 0; i <= NSs; i++) pts.push(toPt(gridA[i][NTs]));
+        for (let i = 0; i <= NSs; i++) pts.push(toPt(gridB[i][NTs]));
+        addTube(o, pts, false, 0.016);
+      }
+      return o.geometry();
     };
 
-    const zoneOutline = new GeoBuilder();
-    // Левая боковая граница: s = −w, t: 0 → 1
-    {
-      const pts = [];
-      for (let j = 0; j <= NT; j++) pts.push(zonePt(-w, j / NT));
-      addTube(zoneOutline, pts, false, 0.016);
+    if (strandA.grid && strandB.grid) {
+      const zoneOutline = buildOutlineFromGrid(strandA.grid, strandB.grid);
+      // Поверхности A и B добавляем, их outline пустой (уже внутри buildStrand при noOutline=true)
+      crossStrands.push({ surface: strandA.surface, outline: strandA.outline });
+      crossStrands.push({ surface: strandB.surface, outline: strandB.outline });
+      // Зона только как outline
+      crossStrands.push({ surface: null, outline: zoneOutline });
+    } else {
+      // Fallback (не должно случиться)
+      crossStrands.push(strandA, strandB);
     }
-    // Правая боковая граница: s = +w, t: 0 → 1
-    {
-      const pts = [];
-      for (let j = 0; j <= NT; j++) pts.push(zonePt(+w, j / NT));
-      addTube(zoneOutline, pts, false, 0.016);
-    }
-    // Нижняя граница по кончикам: от (−w, t=1) к (+w, t=1)
-    {
-      const pts = [];
-      for (let k = 0; k <= 16; k++) {
-        const s = -w + (2 * w) * (k / 16);
-        pts.push(zonePt(s, 1));
-      }
-      addTube(zoneOutline, pts, false, 0.016);
-    }
-    // Добавляем только контур, поверхность null
-    crossStrands.push({ surface: null, outline: zoneOutline.geometry() });
   }
 
   // === Клыки ===
@@ -791,7 +776,6 @@ function buildBangs(p, ball) {
 
   const allStrands = [...baseStrands, ...crossStrands, ...fangStrands];
 
-  // ИЗМЕНЕНИЕ 2: mergeAll с фильтрацией null
   const mergeAll = (geos) => {
     const valid = geos.filter(g => g && g.getAttribute && g.getAttribute('position') && g.getIndex() && g.getIndex().array.length);
     if (!valid.length) return new THREE.BufferGeometry();
@@ -821,8 +805,8 @@ function buildBangs(p, ball) {
   };
 
   return {
-    surface: mergeAll(allStrands.map(s => s.surface)),
-    outline: mergeAll(allStrands.map(s => s.outline)),
+    surface: mergeAll(allStrands.map(s => s.surface).filter(Boolean)),
+    outline: mergeAll(allStrands.map(s => s.outline).filter(Boolean)),
   };
 }
 
