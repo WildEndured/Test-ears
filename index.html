@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.5 (Длина по прядям + Клыки)</title>
+<title>Голова + чёлка v9.6 (Скрещенная чёлка - Patch B)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -165,6 +165,11 @@
     <div class="slider" id="part2-gap-row" hidden><label for="hair_part_gap2">Ширина щели 2</label><output id="hair_part_gap2-val"></output><input type="range" id="hair_part_gap2" min="0" max="0.25" step="0.005"></div>
     <div class="slider" id="part2-depth-row" hidden><label for="hair_part_depth2">Глубина прореза 2</label><output id="hair_part_depth2-val"></output><input type="range" id="hair_part_depth2" min="0" max="1" step="0.01"></div>
 
+    <h3>Скрещенная чёлка</h3>
+    <div class="slider"><label for="hair_cross">Скрещивание</label><output id="hair_cross-val"></output><input type="range" id="hair_cross" min="0" max="1" step="0.01"></div>
+    <div class="slider"><label for="hair_cross_w">Ширина центральной зоны</label><output id="hair_cross_w-val"></output><input type="range" id="hair_cross_w" min="0.05" max="0.4" step="0.01"></div>
+    <div class="slider"><label for="hair_cross_over">Сверху какая прядь (−1 / +1)</label><output id="hair_cross_over-val"></output><input type="range" id="hair_cross_over" min="-1" max="1" step="0.01"></div>
+
     <h3>Клыки</h3>
     <div class="slider"><label for="hair_fangs">Клыки (сила)</label><output id="hair_fangs-val"></output><input type="range" id="hair_fangs" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_fangs_len">Длина клыков</label><output id="hair_fangs_len-val"></output><input type="range" id="hair_fangs_len" min="0" max="1" step="0.01"></div>
@@ -204,11 +209,11 @@
     </details>
 
     <p class="hint">
+      «Скрещивание»: центральная зона [−w, +w] делится на две узкие пряди, идущие крест-накрест (левая вправо, правая влево) с перекрытием. 0 — выключено.<br>
+      «Ширина зоны»: размер центральной скрещенной области в долях дуги. «Сверху»: +1 — левая поверх правой, −1 — правая поверх левой.<br>
       У каждой пряди (L / C / R) свои длина, форма, ширина, изгиб, V и диагональ среза.<br>
-      «Клыки»: 0 — выключены; &gt;0 — от внешнего края левой и правой прядей вниз идут узкие «клыки» (продолжение чёлки). Длина — насколько длиннее основной пряди, ширина — доля дуги.<br>
-      «Форма среза»: 0 — два края пряди сходятся в одну точку (в середину своей дуги), 1 — разведены по дуге.<br>
-      «Пробор»: 0.5 — по центру, 0.3 — левее. Ширина 0 — пробор выключен.<br>
-      «Двойной пробор»: три пряди и две щели.
+      «Клыки»: узкие пряди у внешних краёв, продолжение чёлки вниз.<br>
+      «Пробор»: 0.5 — по центру. Ширина 0 — пробор выключен. «Двойной пробор»: три пряди и две щели.
     </p>
   </aside>
 </div>
@@ -388,7 +393,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.5 (длина по прядям + клыки)
+ * 3. ЧЁЛКА — v9.6 (PATCHED: Unified Cross Outline)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -419,6 +424,10 @@ function buildBangs(p, ball) {
   const partDepth2 = Math.max(0, Math.min(1, p.hair_part_depth2 ?? 1));
   const widthSplit = Math.max(0, Math.min(1, p.hair_tip_width_split ?? 0));
 
+  const cross = Math.max(0, Math.min(1, p.hair_cross ?? 0));
+  const crossW = Math.max(0.05, Math.min(0.4, p.hair_cross_w ?? 0.2));
+  const crossOver = Math.max(-1, Math.min(1, p.hair_cross_over ?? 1));
+
   const fangs = Math.max(0, Math.min(1, p.hair_fangs ?? 0));
   const fangsLen = Math.max(0, Math.min(1, p.hair_fangs_len ?? 0.5));
   const fangsW = Math.max(0.02, Math.min(0.25, p.hair_fangs_w ?? 0.08));
@@ -445,16 +454,14 @@ function buildBangs(p, ball) {
   };
 
   // === Сборка одной пряди ===
-  // form: { tipShape, tipWidth, tipCurve, tipVDepth, diag, length }
-  // length — длина пряди (влияет на z3/z2 и c2/c3)
+  // ИЗМЕНЕНИЕ 1: Добавлены crossW и noOutline
   const NS = 48, NT = 32;
-  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul, form) => {
+  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul, form, crossSign = 0, crossOverAmt = 0, isTop = false, crossW = 0, noOutline = false) => {
     const { tipShape, tipWidth, tipCurve, tipVDepth, diag, length } = form;
     const diagSign = diag >= 0 ? 1 : -1;
     const dPhiMax = Math.abs(diag) * DIAG_PHI;
     const sMid = (sStart + sEnd) * 0.5;
 
-    // Своя длина пряди → свои z3/z2/c2/c3
     const z3 = Math.max(-0.6, 1 - length);
     const z2 = 1 - (1 - z3) * 0.45;
     const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
@@ -477,7 +484,13 @@ function buildBangs(p, ball) {
 
         const sL = pullLeft  ? sStart + (sPartLeft  - sStart) * (1 - depthLeft  * tipOnly) : sStart;
         const sR = pullRight ? sEnd   + (sPartRight - sEnd)   * (1 - depthRight * tipOnly) : sEnd;
-        const sGlobal = sL + (sR - sL) * u;
+        let sGlobal = sL + (sR - sL) * u;
+
+        // ИЗМЕНЕНИЕ 1: Скрещивание с клампингом
+        if (crossSign !== 0) {
+          sGlobal += crossSign * crossW * cross * tipOnly;
+          sGlobal = Math.max(-crossW, Math.min(crossW, sGlobal));
+        }
 
         let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
         let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
@@ -512,7 +525,12 @@ function buildBangs(p, ball) {
           - tipVDepth * vEdge      * tipOnly;
 
         const [cx, cy, cz, was] = softCollide(xu, yu, zu);
-        row.push([cx, cy, cz]);
+        // Подъём поверх (после коллизии): верхняя прядь чуть к лицу
+        let czF = cz;
+        if (isTop && crossSign !== 0) {
+          czF = cz - Math.abs(crossOverAmt) * 0.06 * tipOnly;
+        }
+        row.push([cx, cy, czF]);
         trow.push(was ? 1 : 0);
       }
       grid.push(row); touched.push(trow);
@@ -561,6 +579,9 @@ function buildBangs(p, ball) {
       }
     }
     nAttr.needsUpdate = true;
+
+    // ИЗМЕНЕНИЕ 1: Пропуск обводки если noOutline
+    if (noOutline) return { surface, outline: null };
 
     const loop = [];
     const pushPt = (pp) => {
@@ -625,8 +646,26 @@ function buildBangs(p, ball) {
   if (!segs.length) segs = [fullStrip()];
   if (segs.length === 1) segs[0].sign = 0;
 
-  const total = segs.length;
-  const strands = segs.map((seg, idx) => {
+  // === Скрещивание: вырезаем центральную зону [−crossW, +crossW] из сегментов ===
+  let baseSegs = segs;
+  if (cross > 0.001) {
+    const w = crossW;
+    const out = [];
+    for (const seg of segs) {
+      if (seg.s1 <= -w + 1e-6) { out.push(seg); continue; }
+      if (seg.s0 >= w - 1e-6) { out.push(seg); continue; }
+      if (seg.s0 < -w - 1e-6) {
+        out.push({ ...seg, s1: Math.min(seg.s1, -w), pullR: false, partR: 0, depthR: 0 });
+      }
+      if (seg.s1 > w + 1e-6) {
+        out.push({ ...seg, s0: Math.max(seg.s0, w), pullL: false, partL: 0, depthL: 0 });
+      }
+    }
+    baseSegs = out.filter(s => s.s1 - s.s0 > 1e-4);
+  }
+
+  const total = baseSegs.length;
+  const baseStrands = baseSegs.map((seg, idx) => {
     const key = (() => {
       if (total === 1) return 'C';
       if (total === 2) return idx === 0 ? 'L' : 'R';
@@ -640,46 +679,124 @@ function buildBangs(p, ball) {
     );
   });
 
-  // === Клыки: две узкие пряди у внешних краёв (левая и правая) ===
-  // Привязаны к внешнему краю соответствующей пряди; длина = длина пряди + fangsLen.
-  // Строятся как отдельные пряди, форма среза — как у соответствующей пряди.
+  // === Скрещенные пряди A и B ===
+  // ИЗМЕНЕНИЕ 3: Единый контур зоны вместо индивидуальных
+  const crossStrands = [];
+  if (cross > 0.001) {
+    const w = crossW;
+    const baseForm = formFor('C');
+    const mkForm = () => ({
+      ...baseForm,
+      tipShape: 0,
+      tipWidth: 0.35,
+      tipCurve: 0,
+      tipVDepth: 0,
+      diag: 0,
+      length: Math.min(1.5, baseForm.length + cross * 0.12),
+    });
+    const aTop = crossOver > 0;
+    const bTop = crossOver < 0;
+
+    // Передаем noOutline = true и crossW для клампинга
+    crossStrands.push(buildStrand(
+      -w, 0, false, false, 0, 0, 0, 0, 1, mkForm(),
+      +1, crossOver, aTop, w, true
+    ));
+    crossStrands.push(buildStrand(
+      0, w, false, false, 0, 0, 0, 0, 1, mkForm(),
+      -1, crossOver, bTop, w, true
+    ));
+
+    // === Единый внешний контур скрещенной зоны (вариант B) ===
+    const z3 = Math.max(-0.6, 1 - baseForm.length);
+    const z2 = 1 - (1 - z3) * 0.45;
+    const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
+    const r3 = Math.sqrt(Math.max(0, 1 - z3*z3));
+    const c0 = { y: 0, z: 1 }, c1 = { y: 0, z: 1 + lift };
+    const c2 = { y: -(r2 + 0.40 + vol*2.5), z: z2 };
+    const c3 = { y: -(r3 + 0.12 + vol*1.0), z: z3 };
+
+    const zonePt = (sGlobal, t) => {
+      const tipOnly = t * t * (3 - 2 * t);
+      const uu = 1 - t;
+      const w0=uu*uu*uu, w1=3*uu*uu*t, w2=3*uu*t*t, w3=t*t*t;
+      let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
+      let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
+      if (t > 0.01) {
+        const minR = 1.015, rsq = yc*yc + zc*zc;
+        if (rsq < minR*minR) yc = -Math.max(-yc, Math.sqrt(Math.max(0, minR*minR - zc*zc)));
+      }
+      const base = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.85);
+      const spreadFactor = Math.pow(Math.sin(Math.PI * t), 1.5);
+      // Срез острый (как у A/B): при t=1 theta = sMid * arc (здесь sMid=0 для всей зоны, но формула общая)
+      // Для внешнего контура используем упрощенную развертку, соответствующую форме прядей
+      const theta = (sGlobal * arc * base + sGlobal * spread * spreadFactor)
+                  + sGlobal * arc * tipOnly * (1 - base);
+      const xu = -yc * Math.sin(theta), yu = yc * Math.cos(theta);
+      const [cx, cy, cz] = softCollide(xu, yu, zc);
+      return v3([width * cx, ball.sy(cy) * cy, ball.sz(cz) * cz]);
+    };
+
+    const zoneOutline = new GeoBuilder();
+    // Левая боковая граница: s = −w, t: 0 → 1
+    {
+      const pts = [];
+      for (let j = 0; j <= NT; j++) pts.push(zonePt(-w, j / NT));
+      addTube(zoneOutline, pts, false, 0.016);
+    }
+    // Правая боковая граница: s = +w, t: 0 → 1
+    {
+      const pts = [];
+      for (let j = 0; j <= NT; j++) pts.push(zonePt(+w, j / NT));
+      addTube(zoneOutline, pts, false, 0.016);
+    }
+    // Нижняя граница по кончикам: от (−w, t=1) к (+w, t=1)
+    {
+      const pts = [];
+      for (let k = 0; k <= 16; k++) {
+        const s = -w + (2 * w) * (k / 16);
+        pts.push(zonePt(s, 1));
+      }
+      addTube(zoneOutline, pts, false, 0.016);
+    }
+    // Добавляем только контур, поверхность null
+    crossStrands.push({ surface: null, outline: zoneOutline.geometry() });
+  }
+
+  // === Клыки ===
   const fangStrands = [];
   if (fangs > 0.001) {
-    const w = fangsW; // ширина клыка в долях дуги (по s)
-    // внешние края: левый — у s = -1, правый — у s = +1
-    const fangLenExtra = fangsLen * 0.7; // насколько длиннее основной пряди (в единицах hair_length)
+    const w = fangsW;
+    const fangLenExtra = fangsLen * 0.7;
     const buildFang = (side) => {
-      // side = -1 (левый) или +1 (правый)
       const sEdge = side < 0 ? -1 : 1;
-      const sInner = sEdge - side * w; // внутренний край клыка (ближе к центру)
+      const sInner = sEdge - side * w;
       const sStart = Math.min(sEdge, sInner), sEnd = Math.max(sEdge, sInner);
-      // Берём форму от крайней пряди (L для левой, R для правой) — или C, если прядь одна
-      const key = total === 1 ? 'C' : (side < 0 ? 'L' : 'R');
+      const key = total <= 1 ? 'C' : (side < 0 ? 'L' : 'R');
       const baseForm = formFor(key);
-      // Длина клыка = длина пряди + добавка
       const fangForm = {
         ...baseForm,
         length: Math.min(1.5, baseForm.length + fangLenExtra),
-        tipShape: 0,           // клык сужается в точку (острый кончик)
+        tipShape: 0,
         tipWidth: 0.3,
-        tipVDepth: 0,          // без V
-        tipCurve: 0,           // без изгиба
-        diag: 0,               // без диагонали
+        tipVDepth: 0,
+        tipCurve: 0,
+        diag: 0,
       };
-      // Внешний край клыка — фиксирован (у края головы), внутренний — тоже фиксирован.
-      // Никаких pull-краёв: клык — это самостоятельная прядь, просто узкая.
       return buildStrand(sStart, sEnd, false, false, 0, 0, 0, 0, 1, fangForm);
     };
     fangStrands.push(buildFang(-1));
     fangStrands.push(buildFang(+1));
   }
 
-  const allStrands = [...strands, ...fangStrands];
+  const allStrands = [...baseStrands, ...crossStrands, ...fangStrands];
 
-  // === Склейка всех прядей в одну геометрию ===
+  // ИЗМЕНЕНИЕ 2: mergeAll с фильтрацией null
   const mergeAll = (geos) => {
+    const valid = geos.filter(g => g && g.getAttribute && g.getAttribute('position') && g.getIndex() && g.getIndex().array.length);
+    if (!valid.length) return new THREE.BufferGeometry();
     let totalPos = 0, totalIdx = 0;
-    for (const g of geos) {
+    for (const g of valid) {
       totalPos += g.getAttribute('position').array.length;
       totalIdx += g.getIndex().array.length;
     }
@@ -687,7 +804,7 @@ function buildBangs(p, ball) {
     const nor = new Float32Array(totalPos);
     const idx = new Uint32Array(totalIdx);
     let pOff = 0, iOff = 0, vOff = 0;
-    for (const g of geos) {
+    for (const g of valid) {
       const pA = g.getAttribute('position').array;
       const nA = g.getAttribute('normal').array;
       const iA = g.getIndex().array;
@@ -812,7 +929,7 @@ const STRAND_SUFFIXES = ['_L', '_C', '_R'];
 const STRAND_BASE_KEYS = ['hair_tip_shape', 'hair_tip_width', 'hair_tip_curve', 'hair_tip_v_depth', 'hair_diag'];
 
 const HAIR_KEYS = [
-  'hair_length', // общий fallback
+  'hair_length',
   'hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
   ...STRAND_BASE_KEYS,
   ...STRAND_BASE_KEYS.flatMap(k => STRAND_SUFFIXES.map(s => k + s)),
@@ -820,6 +937,7 @@ const HAIR_KEYS = [
   'hair_part','hair_part_gap','hair_part_depth',
   'hair_part_two','hair_part2','hair_part_gap2','hair_part_depth2',
   'hair_tip_width_split',
+  'hair_cross','hair_cross_w','hair_cross_over',
   'hair_fangs','hair_fangs_len','hair_fangs_w'
 ];
 const HEAD_KEYS = ['forehead','eye'];
@@ -835,6 +953,7 @@ const state = {
   hair_part: 0.5, hair_part_gap: 0, hair_part_depth: 1,
   hair_part_two: 0, hair_part2: 0.7, hair_part_gap2: 0.05, hair_part_depth2: 1,
   hair_tip_width_split: 0,
+  hair_cross: 0, hair_cross_w: 0.2, hair_cross_over: 1,
   hair_fangs: 0, hair_fangs_len: 0.5, hair_fangs_w: 0.08,
 };
 const DEFAULT_STATE = { ...state };
@@ -1278,11 +1397,14 @@ const BUILTIN_PRESETS = [
   { name: 'Пробор с разной шириной', params: { hair_part: 0.5, hair_part_gap: 0.05, hair_part_depth: 1, hair_tip_width_split: 0.3 } },
   { name: 'Клыки',   params: { hair_fangs: 0.8, hair_fangs_len: 0.6, hair_fangs_w: 0.08 } },
   { name: 'Клыки длинные', params: { hair_fangs: 1, hair_fangs_len: 0.9, hair_fangs_w: 0.06 } },
+  { name: 'Скрещенная чёлка', params: { hair_cross: 0.8, hair_cross_w: 0.2, hair_cross_over: 1, hair_part_gap: 0, hair_part_two: 0 } },
+  { name: 'Скрещенная (правая сверху)', params: { hair_cross: 0.8, hair_cross_w: 0.2, hair_cross_over: -1, hair_part_gap: 0, hair_part_two: 0 } },
 ];
 
 const DOUBLE_SEED_FLAG = 'hair-presets-double-part-v1';
 const WIDTH_SEED_FLAG = 'hair-presets-width-split-v1';
 const FANGS_SEED_FLAG = 'hair-presets-fangs-v1';
+const CROSS_SEED_FLAG = 'hair-presets-cross-v1';
 
 async function loadPresetsDB() {
   try {
@@ -1347,7 +1469,6 @@ function applyPreset(p) {
       }
     }
   }
-  // Длина — отдельный fallback
   if (Number.isFinite(src.hair_length)) {
     for (const suf of STRAND_SUFFIXES) {
       const newKey = 'hair_length' + suf;
@@ -1367,7 +1488,7 @@ async function persistPresets() {
 }
 
 async function ensureBuiltinPresets() {
-  const base = { ...getHairParams(), hair_part_two: 0, hair_tip_width_split: 0, hair_fangs: 0 };
+  const base = { ...getHairParams(), hair_part_two: 0, hair_tip_width_split: 0, hair_fangs: 0, hair_cross: 0 };
   for (const key of STRAND_BASE_KEYS) {
     for (const suf of STRAND_SUFFIXES) {
       if (!Number.isFinite(base[key + suf])) base[key + suf] = base[key];
@@ -1393,6 +1514,7 @@ async function ensureBuiltinPresets() {
       localStorage.setItem(DOUBLE_SEED_FLAG, '1');
       localStorage.setItem(WIDTH_SEED_FLAG, '1');
       localStorage.setItem(FANGS_SEED_FLAG, '1');
+      localStorage.setItem(CROSS_SEED_FLAG, '1');
     } catch {}
     return;
   }
@@ -1413,6 +1535,7 @@ async function ensureBuiltinPresets() {
   await seed(DOUBLE_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_part_two === 1));
   await seed(WIDTH_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_tip_width_split > 0));
   await seed(FANGS_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_fangs > 0));
+  await seed(CROSS_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_cross > 0));
 }
 
 presetSaveBtn.addEventListener('click', async () => {
