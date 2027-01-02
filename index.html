@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Голова + чёлка v9.6 (Скрещивание)</title>
+<title>Голова + чёлка v9.5 (Длина по прядям + Клыки)</title>
 <style>
   :root { --bg:#fff7fa; --ink:#3a2b3f; --accent:#ff5c93; --accent-ink:#c2255c; --ink-2:#7a6880;
           --edge:#f6cddc; --edge-w:1.5px; --pill:999px; --track:#ffe3ee; --pressed:#ffd9e6;
@@ -165,10 +165,6 @@
     <div class="slider" id="part2-gap-row" hidden><label for="hair_part_gap2">Ширина щели 2</label><output id="hair_part_gap2-val"></output><input type="range" id="hair_part_gap2" min="0" max="0.25" step="0.005"></div>
     <div class="slider" id="part2-depth-row" hidden><label for="hair_part_depth2">Глубина прореза 2</label><output id="hair_part_depth2-val"></output><input type="range" id="hair_part_depth2" min="0" max="1" step="0.01"></div>
 
-    <h3>Скрещивание</h3>
-    <div class="slider"><label for="hair_cross">Сила скрещивания</label><output id="hair_cross-val"></output><input type="range" id="hair_cross" min="0" max="1" step="0.01"></div>
-    <div class="slider"><label for="hair_cross_over">Верхняя прядь (−1 прав / +1 лев)</label><output id="hair_cross_over-val"></output><input type="range" id="hair_cross_over" min="-1" max="1" step="0.01"></div>
-
     <h3>Клыки</h3>
     <div class="slider"><label for="hair_fangs">Клыки (сила)</label><output id="hair_fangs-val"></output><input type="range" id="hair_fangs" min="0" max="1" step="0.01"></div>
     <div class="slider"><label for="hair_fangs_len">Длина клыков</label><output id="hair_fangs_len-val"></output><input type="range" id="hair_fangs_len" min="0" max="1" step="0.01"></div>
@@ -209,10 +205,10 @@
 
     <p class="hint">
       У каждой пряди (L / C / R) свои длина, форма, ширина, изгиб, V и диагональ среза.<br>
-      «Скрещивание»: левая и правая пряди идут крест-накрест. Верхняя прядь (+1 левая / −1 правая) визуально перекрывает нижнюю за счет смещения по Z.<br>
-      «Клыки»: узкие пряди у внешних краёв.<br>
-      «Форма среза»: 0 — два края пряди сходятся в одну точку, 1 — разведены по дуге.<br>
-      «Пробор»: 0.5 — по центру. Ширина 0 — пробор выключен.
+      «Клыки»: 0 — выключены; &gt;0 — от внешнего края левой и правой прядей вниз идут узкие «клыки» (продолжение чёлки). Длина — насколько длиннее основной пряди, ширина — доля дуги.<br>
+      «Форма среза»: 0 — два края пряди сходятся в одну точку (в середину своей дуги), 1 — разведены по дуге.<br>
+      «Пробор»: 0.5 — по центру, 0.3 — левее. Ширина 0 — пробор выключен.<br>
+      «Двойной пробор»: три пряди и две щели.
     </p>
   </aside>
 </div>
@@ -392,7 +388,7 @@ function buildGuides(p, ball, add) {
 }
 
 /* ============================================================
- * 3. ЧЁЛКА — v9.6 (скрещивание)
+ * 3. ЧЁЛКА — v9.5 (длина по прядям + клыки)
  * ============================================================ */
 function buildBangs(p, ball) {
   const { width } = ball;
@@ -405,10 +401,6 @@ function buildBangs(p, ball) {
   const tipVDepthCommon = Math.max(-0.5, Math.min(0.5, p.hair_tip_v_depth ?? 0));
   const diagCommon = Math.max(-1, Math.min(1, p.hair_diag ?? 0));
   const lengthCommon = Math.max(0.2, Math.min(1.5, p.hair_length ?? 0.7));
-
-  // === СКРЕЩИВАНИЕ ===
-  const cross = Math.max(0, Math.min(1, p.hair_cross ?? 0));
-  const crossOver = Math.max(-1, Math.min(1, p.hair_cross_over ?? 1));
 
   const formFor = (key) => ({
     tipShape: Math.max(0, Math.min(1,   p['hair_tip_shape_' + key]  ?? tipShapeCommon)),
@@ -453,13 +445,16 @@ function buildBangs(p, ball) {
   };
 
   // === Сборка одной пряди ===
+  // form: { tipShape, tipWidth, tipCurve, tipVDepth, diag, length }
+  // length — длина пряди (влияет на z3/z2 и c2/c3)
   const NS = 48, NT = 32;
-  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul, form, crossSign) => {
+  const buildStrand = (sStart, sEnd, pullLeft, pullRight, sPartLeft, sPartRight, depthLeft, depthRight, tipWidthMul, form) => {
     const { tipShape, tipWidth, tipCurve, tipVDepth, diag, length } = form;
     const diagSign = diag >= 0 ? 1 : -1;
     const dPhiMax = Math.abs(diag) * DIAG_PHI;
     const sMid = (sStart + sEnd) * 0.5;
 
+    // Своя длина пряди → свои z3/z2/c2/c3
     const z3 = Math.max(-0.6, 1 - length);
     const z2 = 1 - (1 - z3) * 0.45;
     const r2 = Math.sqrt(Math.max(0, 1 - z2*z2));
@@ -482,12 +477,7 @@ function buildBangs(p, ball) {
 
         const sL = pullLeft  ? sStart + (sPartLeft  - sStart) * (1 - depthLeft  * tipOnly) : sStart;
         const sR = pullRight ? sEnd   + (sPartRight - sEnd)   * (1 - depthRight * tipOnly) : sEnd;
-        let sGlobal = sL + (sR - sL) * u;
-
-        // === СКРЕЩИВАНИЕ: сдвиг sGlobal к противоположной стороне у среза ===
-        if (cross > 0 && crossSign !== 0) {
-          sGlobal += cross * crossSign * tipOnly * 0.5;
-        }
+        const sGlobal = sL + (sR - sL) * u;
 
         let yc = w0*c0.y + w1*c1.y + w2*c2.y + w3*c3.y;
         let zc = w0*c0.z + w1*c1.z + w2*c2.z + w3*c3.z;
@@ -521,20 +511,8 @@ function buildBangs(p, ball) {
           - tipCurve  * smoothEdge * tipOnly
           - tipVDepth * vEdge      * tipOnly;
 
-        const [cx, cy, czRaw, was] = softCollide(xu, yu, zu);
-        
-        // === СКРЕЩИВАНИЕ: Z-смещение после коллизии для визуального перекрытия ===
-        let czFinal = czRaw;
-        if (cross > 0 && crossSign !== 0 && crossOver !== 0) {
-          const sameSide = Math.sign(crossSign) === Math.sign(crossOver);
-          // sameSide=true -> эта прядь сверху -> ближе к лицу (меньше Z в нашем пространстве? нет, Z положительный наружу)
-          // В softCollide Z направлен наружу. Чтобы прядь была "сверху" (ближе к камере/лицу), 
-          // нужно увеличить Z (вытолкнуть).
-          const zShift = (sameSide ? 1 : -1) * cross * 0.08 * tipOnly;
-          czFinal += zShift;
-        }
-
-        row.push([cx, cy, czFinal]);
+        const [cx, cy, cz, was] = softCollide(xu, yu, zu);
+        row.push([cx, cy, cz]);
         trow.push(was ? 1 : 0);
       }
       grid.push(row); touched.push(trow);
@@ -550,13 +528,7 @@ function buildBangs(p, ball) {
           const avg = (l[k]+r[k]+uu2[k]+d[k]) * 0.25;
           next[i][j][k] = c[k] + lam * (avg - c[k]);
         }
-        // При сглаживании сохраняем Z-смещение скрещивания, не применяя softCollide повторно к Z
-        // Но чтобы не улететь внутрь головы, применяем softCollide только если точка ушла глубоко
         const [sx, sy, sz] = softCollide(next[i][j][0], next[i][j][1], next[i][j][2]);
-        // Если мы были "сверху", softCollide может вернуть нас на поверхность. 
-        // Для простоты в v9.6 разрешаем сглаживанию работать свободно, 
-        // но если точка ушла под кожу (sz < czRaw минимального), ограничиваем.
-        // Здесь просто берем результат сглаживания, т.к. shift мал.
         next[i][j][0] = sx; next[i][j][1] = sy; next[i][j][2] = sz;
       }
       for (let i = 0; i <= NS; i++) for (let j = 0; j <= NT; j++) {
@@ -662,36 +634,41 @@ function buildBangs(p, ball) {
     })();
     const form = formFor(key);
     const mul = 1 + widthSplit * seg.sign;
-    
-    // Вычисляем знак скрещивания: левая прядь идет вправо (+1), правая влево (-1)
-    const sMid = (seg.s0 + seg.s1) * 0.5;
-    let crossSign = 0;
-    if (Math.abs(sMid) > 0.1) crossSign = sMid < 0 ? 1 : -1;
-
     return buildStrand(
       seg.s0, seg.s1, seg.pullL, seg.pullR, seg.partL, seg.partR, seg.depthL, seg.depthR,
-      mul, form, crossSign
+      mul, form
     );
   });
 
-  // === Клыки ===
+  // === Клыки: две узкие пряди у внешних краёв (левая и правая) ===
+  // Привязаны к внешнему краю соответствующей пряди; длина = длина пряди + fangsLen.
+  // Строятся как отдельные пряди, форма среза — как у соответствующей пряди.
   const fangStrands = [];
   if (fangs > 0.001) {
-    const w = fangsW;
-    const fangLenExtra = fangsLen * 0.7;
+    const w = fangsW; // ширина клыка в долях дуги (по s)
+    // внешние края: левый — у s = -1, правый — у s = +1
+    const fangLenExtra = fangsLen * 0.7; // насколько длиннее основной пряди (в единицах hair_length)
     const buildFang = (side) => {
+      // side = -1 (левый) или +1 (правый)
       const sEdge = side < 0 ? -1 : 1;
-      const sInner = sEdge - side * w;
+      const sInner = sEdge - side * w; // внутренний край клыка (ближе к центру)
       const sStart = Math.min(sEdge, sInner), sEnd = Math.max(sEdge, sInner);
+      // Берём форму от крайней пряди (L для левой, R для правой) — или C, если прядь одна
       const key = total === 1 ? 'C' : (side < 0 ? 'L' : 'R');
       const baseForm = formFor(key);
+      // Длина клыка = длина пряди + добавка
       const fangForm = {
         ...baseForm,
         length: Math.min(1.5, baseForm.length + fangLenExtra),
-        tipShape: 0, tipWidth: 0.3, tipVDepth: 0, tipCurve: 0, diag: 0,
+        tipShape: 0,           // клык сужается в точку (острый кончик)
+        tipWidth: 0.3,
+        tipVDepth: 0,          // без V
+        tipCurve: 0,           // без изгиба
+        diag: 0,               // без диагонали
       };
-      // Клыки не участвуют в скрещивании (crossSign = 0)
-      return buildStrand(sStart, sEnd, false, false, 0, 0, 0, 0, 1, fangForm, 0);
+      // Внешний край клыка — фиксирован (у края головы), внутренний — тоже фиксирован.
+      // Никаких pull-краёв: клык — это самостоятельная прядь, просто узкая.
+      return buildStrand(sStart, sEnd, false, false, 0, 0, 0, 0, 1, fangForm);
     };
     fangStrands.push(buildFang(-1));
     fangStrands.push(buildFang(+1));
@@ -699,6 +676,7 @@ function buildBangs(p, ball) {
 
   const allStrands = [...strands, ...fangStrands];
 
+  // === Склейка всех прядей в одну геометрию ===
   const mergeAll = (geos) => {
     let totalPos = 0, totalIdx = 0;
     for (const g of geos) {
@@ -739,7 +717,7 @@ function buildAll(p, line, ball = makeBall(p)) {
 }
 
 /* ============================================================
- * 5. СЦЕНА
+ * 5. СЦЕНА (сфера прозрачна на 25%)
  * ============================================================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setClearColor(0x000000, 0);
@@ -834,9 +812,8 @@ const STRAND_SUFFIXES = ['_L', '_C', '_R'];
 const STRAND_BASE_KEYS = ['hair_tip_shape', 'hair_tip_width', 'hair_tip_curve', 'hair_tip_v_depth', 'hair_diag'];
 
 const HAIR_KEYS = [
-  'hair_length',
+  'hair_length', // общий fallback
   'hair_volume','hair_bangs_arc','hair_bangs_spread','hair_lift',
-  'hair_cross', 'hair_cross_over', // Новые ключи
   ...STRAND_BASE_KEYS,
   ...STRAND_BASE_KEYS.flatMap(k => STRAND_SUFFIXES.map(s => k + s)),
   ...STRAND_SUFFIXES.map(s => 'hair_length' + s),
@@ -852,7 +829,6 @@ const STRAND_DEFAULTS = { hair_tip_shape: 0.9, hair_tip_width: 1.2, hair_tip_cur
 const state = {
   cut: 0.73, r0: 0.68, top: 1, back: 1, eye: 0, forehead: 1,
   hair_volume: 0.1, hair_bangs_arc: 0.7, hair_bangs_spread: 0.25, hair_lift: 0.15,
-  hair_cross: 0, hair_cross_over: 1,
   ...STRAND_DEFAULTS,
   ...STRAND_BASE_KEYS.flatMap(base => STRAND_SUFFIXES.map(suf => [base + suf, STRAND_DEFAULTS[base]])).reduce((o, [k, v]) => (o[k] = v, o), {}),
   ...STRAND_SUFFIXES.map(suf => ['hair_length' + suf, STRAND_DEFAULTS.hair_length]).reduce((o, [k, v]) => (o[k] = v, o), {}),
@@ -863,6 +839,7 @@ const state = {
 };
 const DEFAULT_STATE = { ...state };
 
+/* --- Дебаунс пересборки геометрии --- */
 let rebuildPending = false;
 function rebuild() {
   if (rebuildPending) return; rebuildPending = true;
@@ -887,6 +864,7 @@ function bindSlider(id, key, fmt) {
 }
 [...HEAD_KEYS, ...HAIR_KEYS].filter(k => k !== 'hair_part_two').forEach(k => bindSlider(k, k, v => Number(v).toFixed(2)));
 
+/* --- Двойной пробор: чекбокс + видимость полей второй щели --- */
 const partTwoEl = document.getElementById('hair_part_two');
 function updatePart2Visibility() {
   const on = !!state.hair_part_two;
@@ -1298,7 +1276,6 @@ const BUILTIN_PRESETS = [
   { name: 'Двойной пробор',         params: { hair_part_two: 1, hair_part: 0.3,  hair_part_gap: 0.05, hair_part_depth: 1, hair_part2: 0.7,  hair_part_gap2: 0.05, hair_part_depth2: 1 } },
   { name: 'Двойной пробор широкий', params: { hair_part_two: 1, hair_part: 0.25, hair_part_gap: 0.08, hair_part_depth: 1, hair_part2: 0.75, hair_part_gap2: 0.08, hair_part_depth2: 1 } },
   { name: 'Пробор с разной шириной', params: { hair_part: 0.5, hair_part_gap: 0.05, hair_part_depth: 1, hair_tip_width_split: 0.3 } },
-  { name: 'Скрещенная чёлка', params: { hair_cross: 0.7, hair_cross_over: 1, hair_part: 0.5, hair_part_gap: 0.05, hair_tip_curve: 0, hair_diag: 0 } },
   { name: 'Клыки',   params: { hair_fangs: 0.8, hair_fangs_len: 0.6, hair_fangs_w: 0.08 } },
   { name: 'Клыки длинные', params: { hair_fangs: 1, hair_fangs_len: 0.9, hair_fangs_w: 0.06 } },
 ];
@@ -1306,7 +1283,6 @@ const BUILTIN_PRESETS = [
 const DOUBLE_SEED_FLAG = 'hair-presets-double-part-v1';
 const WIDTH_SEED_FLAG = 'hair-presets-width-split-v1';
 const FANGS_SEED_FLAG = 'hair-presets-fangs-v1';
-const CROSS_SEED_FLAG = 'hair-presets-cross-v1';
 
 async function loadPresetsDB() {
   try {
@@ -1371,6 +1347,7 @@ function applyPreset(p) {
       }
     }
   }
+  // Длина — отдельный fallback
   if (Number.isFinite(src.hair_length)) {
     for (const suf of STRAND_SUFFIXES) {
       const newKey = 'hair_length' + suf;
@@ -1390,7 +1367,7 @@ async function persistPresets() {
 }
 
 async function ensureBuiltinPresets() {
-  const base = { ...getHairParams(), hair_part_two: 0, hair_tip_width_split: 0, hair_fangs: 0, hair_cross: 0, hair_cross_over: 1 };
+  const base = { ...getHairParams(), hair_part_two: 0, hair_tip_width_split: 0, hair_fangs: 0 };
   for (const key of STRAND_BASE_KEYS) {
     for (const suf of STRAND_SUFFIXES) {
       if (!Number.isFinite(base[key + suf])) base[key + suf] = base[key];
@@ -1416,7 +1393,6 @@ async function ensureBuiltinPresets() {
       localStorage.setItem(DOUBLE_SEED_FLAG, '1');
       localStorage.setItem(WIDTH_SEED_FLAG, '1');
       localStorage.setItem(FANGS_SEED_FLAG, '1');
-      localStorage.setItem(CROSS_SEED_FLAG, '1');
     } catch {}
     return;
   }
@@ -1437,7 +1413,6 @@ async function ensureBuiltinPresets() {
   await seed(DOUBLE_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_part_two === 1));
   await seed(WIDTH_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_tip_width_split > 0));
   await seed(FANGS_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_fangs > 0));
-  await seed(CROSS_SEED_FLAG, BUILTIN_PRESETS.filter(bp => bp.params.hair_cross > 0));
 }
 
 presetSaveBtn.addEventListener('click', async () => {
